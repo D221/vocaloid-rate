@@ -58,7 +58,7 @@ idna==3.20
     #   requests
 jinja2==3.1.6
     # via vocaloid-rate (pyproject.toml)
-libipld==3.5.0
+libipld==4.0.0
     # via atproto
 mako==1.4.3
     # via alembic
