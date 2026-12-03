@@ -163,11 +163,13 @@
       src="https://unpkg.com/htmx.org@2.0.4"
       integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+"
       crossorigin="anonymous"
+      defer
     ></script>
     <script
       src="https://unpkg.com/htmx-ext-json-enc@2.0.1"
       integrity="sha384-fU2gwx20YcGXySGydrPaoJC4ea0NrbR57aVtU79A0lmU41xUEo5d1Z99US+p4ox2"
       crossorigin="anonymous"
+      defer
     ></script>
     <script src="{{ url_for('static', path='js/global.min.js') }}"></script>
     {% block head_extra %}{% endblock %}
@@ -180,6 +182,11 @@
     hx-target="#user-status"
   >
     {% from "macros/icons.html" import render as icon %}
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[3000] focus:rounded focus:border focus:border-cyan-text focus:bg-card-bg focus:px-3 focus:py-2 focus:font-bold focus:text-cyan-text"
+      >{{ _('Skip to content') }}</a
+    >
     <div
       id="music-player"
       class="fixed right-0 bottom-0 left-0 z-1000 hidden h-24 border-t-2 border-border bg-background px-5 shadow-md"
@@ -329,7 +336,7 @@
       <span class="invisible text-right text-sm">Loading user status</span>
     </div>
 
-    {% block content %}{% endblock %}
+    <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
 
     <footer
       class="mt-12 border-t border-border pt-6 text-center text-foreground"

@@ -1,6 +1,4 @@
-<div
-  class="user-status-container text-right text-sm text-gray-600 dark:text-gray-400"
->
+<div class="user-status-container text-right text-sm text-gray-text">
   {% if current_user %}
     <span
       >{{ _('Logged in as') }} <strong>{{ current_user.email }}</strong></span
@@ -9,7 +7,7 @@
       hx-post="/logout"
       hx-trigger="click"
       hx-on:htmx:after-request="handleLogoutResponse(event)"
-      class="ml-2 text-blue-500 hover:text-blue-700 focus:outline-none dark:text-blue-400 dark:hover:text-blue-600"
+      class="ml-2 rounded text-cyan-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-text"
     >
       {{ _('Logout') }}
     </button>
@@ -23,14 +21,14 @@
   {% else %}
     <a
       href="/login"
-      class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-600"
+      class="rounded text-cyan-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-text"
     >
       {{ _('Login') }}
     </a>
     <span class="mx-1">|</span>
     <a
       href="/register"
-      class="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-600"
+      class="rounded text-cyan-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-text"
     >
       {{ _('Register') }}
     </a>

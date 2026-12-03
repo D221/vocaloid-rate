@@ -58,6 +58,9 @@ const showToast = (message, type = "success") => {
   const textColor = "text-white"; // Or a theme color for light text
 
   toast.className = `fixed bottom-24 right-5 z-[2000] rounded-md px-4 py-3 font-semibold shadow-lg ${bgColor} ${textColor}`;
+  toast.setAttribute("role", type === "error" ? "alert" : "status");
+  toast.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+  toast.setAttribute("aria-atomic", "true");
   toast.textContent = window._(message);
 
   document.body.appendChild(toast);
@@ -1353,6 +1356,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let activeRatingModalForm = null;
   let activeModalRating = 0;
+  let activeRatingModalTrigger = null;
 
   const closeRatingModal = () => {
     const modal = document.getElementById("rating-modal");
@@ -1361,6 +1365,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     modal.classList.remove("flex");
     activeRatingModalForm = null;
     activeModalRating = 0;
+    const trigger = activeRatingModalTrigger;
+    activeRatingModalTrigger = null;
+    if (trigger && typeof trigger.focus === "function") trigger.focus();
   };
 
   const ensureClearRatingButton = (form) => {
@@ -1441,10 +1448,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     modal.id = "rating-modal";
     modal.className =
       "fixed inset-0 z-[2100] hidden items-end justify-center bg-black/50 p-4";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "rating-modal-title");
+    modal.setAttribute("tabindex", "-1");
     modal.innerHTML = `
       <div class="w-full max-w-md rounded-xl border border-border bg-card-bg p-4 shadow-2xl">
         <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-lg font-bold text-header">${window._("Rate Track")}</h3>
+          <h3 id="rating-modal-title" class="text-lg font-bold text-header">${window._("Rate Track")}</h3>
           <button type="button" data-rating-modal-close class="rounded border border-gray-text px-2 py-1 text-xs font-bold text-gray-text hover:bg-gray-hover">${window._("Close")}</button>
         </div>
         <div class="mb-3 text-sm text-gray-text" data-rating-modal-current></div>
@@ -1461,6 +1472,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
 
     document.body.appendChild(modal);
+
+    modal.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRatingModal();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusable = Array.from(
+        modal.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
     return modal;
   };
 
@@ -1980,8 +2016,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         modalNotes.value = existingNotes;
       }
       renderRatingModalGrid(modal, activeModalRating);
+      activeRatingModalTrigger = openRatingModalBtn;
       modal.classList.remove("hidden");
       modal.classList.add("flex");
+      modal.focus();
       return;
     }
 
@@ -2778,6 +2816,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.body.addEventListener("mousemove", (e) => {
     const ratingContainer = e.target.closest("[data-star-rating]");
     if (ratingContainer) updateStarPreview(ratingContainer, e);
+  });
+
+  document.body.addEventListener("change", (e) => {
+    const radio = e.target.closest("[data-star-rating] input[type='radio']");
+    if (!radio) return;
+    const ratingContainer = radio.closest("[data-star-rating]");
+    const form = ratingContainer?.closest("form[data-rating-form]");
+    if (!form) return;
+    const rating = Number(radio.value);
+    if (!rating) return;
+    submitRating(form, rating).catch((error) =>
+      showToast(error.message || window._("Error"), "error"),
+    );
   });
 
   document.body.addEventListener(

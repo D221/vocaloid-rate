@@ -32,13 +32,12 @@
           {{ _('Username or Email') }}
         </label>
         <input
-          class="w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-cyan-text focus:outline-none"
+          class="w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-cyan-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-text"
           id="username"
           name="username"
           type="text"
           autocomplete="username"
           spellcheck="false"
-          placeholder="{{ _('Your username or email') }}"
           required
         />
       </div>
@@ -51,17 +50,18 @@
           {{ _('Password') }}
         </label>
         <input
-          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-cyan-text focus:outline-none"
+          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-cyan-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-text"
           id="password"
           name="password"
           type="password"
           autocomplete="current-password"
-          placeholder="{{ _('Your Password') }}"
           required
         />
       </div>
 
-      <div class="flex items-center justify-between">
+      <div
+        class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
         <button
           class="cursor-pointer rounded border border-cyan-text p-2 font-bold text-cyan-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-cyan-hover"
           type="submit"
@@ -69,7 +69,7 @@
           {{ _('Login') }}
         </button>
         <a
-          class="inline-block align-baseline text-sm font-bold text-cyan-text hover:underline"
+          class="inline-block text-sm font-bold text-cyan-text hover:underline"
           href="/register"
         >
           {{ _("Don't have an account?") }} {{ _('Register') }}
@@ -89,7 +89,8 @@
         // Authentication failed, display error message
         const response = event.detail.xhr.response;
         console.error("Authentication failed. Server response:", response);
-        let errorMessage = "{{ _('An unknown error occurred.') }}";
+        let errorMessage =
+          "{{ _('Login failed. Check your username and password.') }}";
         try {
           const errorData = JSON.parse(response);
           errorMessage = errorData.detail || errorMessage;

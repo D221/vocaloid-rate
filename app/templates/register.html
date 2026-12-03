@@ -30,12 +30,11 @@
           {{ _('Email') }}
         </label>
         <input
-          class="w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus:outline-none"
+          class="w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-text"
           id="email"
           name="email"
           type="email"
           autocomplete="username"
-          placeholder="{{ _('Your Email') }}"
           required
         />
       </div>
@@ -48,7 +47,7 @@
           {{ _('Password') }}
         </label>
         <input
-          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus:outline-none"
+          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-text"
           id="password"
           name="password"
           type="password"
@@ -66,7 +65,7 @@
           {{ _('Confirm Password') }}
         </label>
         <input
-          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus:outline-none"
+          class="mb-3 w-full appearance-none rounded border border-border bg-background px-3 py-2 leading-tight text-foreground shadow focus:border-sky-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-text"
           id="confirm_password"
           type="password"
           autocomplete="new-password"
@@ -75,7 +74,9 @@
         />
       </div>
 
-      <div class="flex items-center justify-between">
+      <div
+        class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
         <button
           class="cursor-pointer rounded border border-sky-text p-2 font-bold text-sky-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-sky-hover"
           type="submit"
@@ -83,7 +84,7 @@
           {{ _('Register') }}
         </button>
         <a
-          class="inline-block align-baseline text-sm font-bold text-cyan-text hover:underline"
+          class="inline-block text-sm font-bold text-cyan-text hover:underline"
           href="/login"
         >
           {{ _('Already have an account?') }} {{ _('Login') }}
@@ -150,7 +151,8 @@
         // Registration failed, display error message
         const response = event.detail.xhr.response;
         console.error("Registration failed. Server response:", response);
-        let errorMessage = "{{ _('An unknown error occurred.') }}";
+        let errorMessage =
+          "{{ _('Registration failed. Try again in a moment.') }}";
         try {
           const errorData = JSON.parse(response);
           errorMessage = errorData.detail || errorMessage;
