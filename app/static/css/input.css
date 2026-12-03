@@ -7,26 +7,31 @@
 @custom-variant slim (&:where(.slim-mode-html, .slim-mode-html *));
 
 @theme {
-  --color-background: oklch(97% 0.001 106.424);
-  --color-foreground: oklch(21.6% 0.006 56.043);
-  --color-card-bg: oklch(98.5% 0.001 106.423);
-  --color-border: oklch(86.9% 0.005 56.366);
-  --color-table-header: oklch(92.3% 0.003 48.717);
-  --color-header: oklch(26.8% 0.007 34.298);
-  --color-cyan-text: oklch(60.9% 0.126 221.723);
-  --color-cyan-hover: oklch(98.4% 0.019 200.873);
-  --color-gray-text: oklch(43.9% 0 0);
-  --color-gray-hover: oklch(97% 0 0);
-  --color-green-text: oklch(62.7% 0.194 149.214);
-  --color-green-hover: oklch(98.2% 0.018 155.826);
-  --color-purple-text: oklch(55.8% 0.288 302.321);
-  --color-purple-hover: oklch(97.7% 0.014 308.299);
-  --color-sky-text: oklch(58.8% 0.158 241.966);
-  --color-sky-hover: oklch(97.7% 0.013 236.62);
-  --color-red-text: oklch(57.7% 0.245 27.325);
-  --color-red-hover: oklch(97.1% 0.013 17.38);
-  --color-amber-text: oklch(66.6% 0.179 58.318);
-  --color-amber-hover: oklch(98.7% 0.022 95.277);
+  /* Every colour token is a Tailwind palette shade, referenced by name so
+     the palette stays the single source of colour. The accent text tokens
+     use the 700 shades, which reach 4.5:1 on the light surfaces. */
+  --color-background: var(--color-stone-100);
+  --color-foreground: var(--color-stone-900);
+  --color-card-bg: var(--color-stone-50);
+  --color-border: var(--color-stone-300);
+  --color-table-header: var(--color-stone-200);
+  --color-header: var(--color-stone-800);
+  --color-cyan-text: var(--color-cyan-700);
+  --color-cyan-hover: var(--color-cyan-50);
+  --color-blue-text: var(--color-blue-600);
+  --color-blue-hover: var(--color-blue-50);
+  --color-gray-text: var(--color-neutral-600);
+  --color-gray-hover: var(--color-neutral-100);
+  --color-green-text: var(--color-green-700);
+  --color-green-hover: var(--color-green-50);
+  --color-purple-text: var(--color-purple-600);
+  --color-purple-hover: var(--color-purple-50);
+  --color-sky-text: var(--color-sky-700);
+  --color-sky-hover: var(--color-sky-50);
+  --color-red-text: var(--color-red-700);
+  --color-red-hover: var(--color-red-50);
+  --color-amber-text: var(--color-amber-700);
+  --color-amber-hover: var(--color-amber-50);
 }
 
 @layer theme {
@@ -45,31 +50,33 @@
   :root {
     @variant dark {
       /* bg-stone-900 */
-      --color-background: oklch(21.6% 0.006 56.043);
+      --color-background: var(--color-stone-900);
       /* bg-stone-100 */
-      --color-foreground: oklch(97% 0.001 106.424);
+      --color-foreground: var(--color-stone-100);
       /* bg-stone-800 */
-      --color-card-bg: oklch(26.8% 0.007 34.298);
+      --color-card-bg: var(--color-stone-800);
       /* bg-stone-700 */
-      --color-border: oklch(37.4% 0.01 67.558);
+      --color-border: var(--color-stone-700);
       /* bg-stone-700 */
-      --color-table-header: oklch(37.4% 0.01 67.558);
+      --color-table-header: var(--color-stone-700);
       /* bg-stone-200 */
-      --color-header: oklch(92.3% 0.003 48.717);
-      --color-cyan-text: oklch(78.9% 0.154 211.53);
-      --color-cyan-hover: oklch(30.2% 0.056 229.695);
-      --color-gray-text: oklch(70.8% 0 0);
-      --color-gray-hover: oklch(26.9% 0 0);
-      --color-green-text: oklch(79.2% 0.209 151.711);
-      --color-green-hover: oklch(26.6% 0.065 152.934);
-      --color-purple-text: oklch(71.4% 0.203 305.504);
-      --color-purple-hover: oklch(29.1% 0.149 302.717);
-      --color-sky-text: oklch(74.6% 0.16 232.661);
-      --color-sky-hover: oklch(29.3% 0.066 243.157);
-      --color-red-text: oklch(70.4% 0.191 22.216);
-      --color-red-hover: oklch(25.8% 0.092 26.042);
-      --color-amber-text: oklch(82.8% 0.189 84.429);
-      --color-amber-hover: oklch(27.9% 0.077 45.635);
+      --color-header: var(--color-stone-200);
+      --color-cyan-text: var(--color-cyan-400);
+      --color-cyan-hover: var(--color-cyan-950);
+      --color-blue-text: var(--color-blue-400);
+      --color-blue-hover: var(--color-blue-950);
+      --color-gray-text: var(--color-neutral-400);
+      --color-gray-hover: var(--color-neutral-800);
+      --color-green-text: var(--color-green-400);
+      --color-green-hover: var(--color-green-950);
+      --color-purple-text: var(--color-purple-400);
+      --color-purple-hover: var(--color-purple-950);
+      --color-sky-text: var(--color-sky-400);
+      --color-sky-hover: var(--color-sky-950);
+      --color-red-text: var(--color-red-400);
+      --color-red-hover: var(--color-red-950);
+      --color-amber-text: var(--color-amber-400);
+      --color-amber-hover: var(--color-amber-950);
     }
     @variant night {
       --color-background: oklch(10% 0.028 261.692);
@@ -78,20 +85,22 @@
       --color-border: oklch(20% 0.028 261.692);
       --color-table-header: oklch(12% 0.028 261.692);
       --color-header: oklch(95% 0.028 261.692);
-      --color-cyan-text: oklch(78.9% 0.154 211.53);
-      --color-cyan-hover: oklch(30.2% 0.056 229.695);
-      --color-gray-text: oklch(70.8% 0 0);
-      --color-gray-hover: oklch(26.9% 0 0);
-      --color-green-text: oklch(79.2% 0.209 151.711);
-      --color-green-hover: oklch(26.6% 0.065 152.934);
-      --color-purple-text: oklch(71.4% 0.203 305.504);
-      --color-purple-hover: oklch(29.1% 0.149 302.717);
-      --color-sky-text: oklch(74.6% 0.16 232.661);
-      --color-sky-hover: oklch(29.3% 0.066 243.157);
-      --color-red-text: oklch(70.4% 0.191 22.216);
-      --color-red-hover: oklch(25.8% 0.092 26.042);
-      --color-amber-text: oklch(82.8% 0.189 84.429);
-      --color-amber-hover: oklch(27.9% 0.077 45.635);
+      --color-cyan-text: var(--color-cyan-400);
+      --color-cyan-hover: var(--color-cyan-950);
+      --color-blue-text: var(--color-blue-400);
+      --color-blue-hover: var(--color-blue-950);
+      --color-gray-text: var(--color-neutral-400);
+      --color-gray-hover: var(--color-neutral-800);
+      --color-green-text: var(--color-green-400);
+      --color-green-hover: var(--color-green-950);
+      --color-purple-text: var(--color-purple-400);
+      --color-purple-hover: var(--color-purple-950);
+      --color-sky-text: var(--color-sky-400);
+      --color-sky-hover: var(--color-sky-950);
+      --color-red-text: var(--color-red-400);
+      --color-red-hover: var(--color-red-950);
+      --color-amber-text: var(--color-amber-400);
+      --color-amber-hover: var(--color-amber-950);
     }
     @variant black {
       --color-background: black;
@@ -101,20 +110,22 @@
       --color-border: oklch(20% 0 0);
       --color-table-header: oklch(12% 0 0);
       --color-header: oklch(95% 0 0);
-      --color-cyan-text: oklch(78.9% 0.154 211.53);
-      --color-cyan-hover: oklch(30.2% 0.056 229.695);
-      --color-gray-text: oklch(70.8% 0 0);
-      --color-gray-hover: oklch(26.9% 0 0);
-      --color-green-text: oklch(79.2% 0.209 151.711);
-      --color-green-hover: oklch(26.6% 0.065 152.934);
-      --color-purple-text: oklch(71.4% 0.203 305.504);
-      --color-purple-hover: oklch(29.1% 0.149 302.717);
-      --color-sky-text: oklch(74.6% 0.16 232.661);
-      --color-sky-hover: oklch(29.3% 0.066 243.157);
-      --color-red-text: oklch(70.4% 0.191 22.216);
-      --color-red-hover: oklch(25.8% 0.092 26.042);
-      --color-amber-text: oklch(82.8% 0.189 84.429);
-      --color-amber-hover: oklch(27.9% 0.077 45.635);
+      --color-cyan-text: var(--color-cyan-400);
+      --color-cyan-hover: var(--color-cyan-950);
+      --color-blue-text: var(--color-blue-400);
+      --color-blue-hover: var(--color-blue-950);
+      --color-gray-text: var(--color-neutral-400);
+      --color-gray-hover: var(--color-neutral-800);
+      --color-green-text: var(--color-green-400);
+      --color-green-hover: var(--color-green-950);
+      --color-purple-text: var(--color-purple-400);
+      --color-purple-hover: var(--color-purple-950);
+      --color-sky-text: var(--color-sky-400);
+      --color-sky-hover: var(--color-sky-950);
+      --color-red-text: var(--color-red-400);
+      --color-red-hover: var(--color-red-950);
+      --color-amber-text: var(--color-amber-400);
+      --color-amber-hover: var(--color-amber-950);
     }
   }
 }
