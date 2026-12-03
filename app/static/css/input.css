@@ -185,3 +185,156 @@
     scrollbar-color: var(--color-border) var(--color-card-bg);
   }
 }
+
+/* ── Mobile card ──────────────────────────────────────────────────────
+   Below md a row is a compact card rather than the desktop table
+   stacked: the artwork and the rank share the first row, the title,
+   its action strip and any open panel take a full row, then the
+   labelled meta lines. Explicit rows, so nothing is auto-placed.
+   Unlayered so it wins over the `block` utility on the row. */
+@media (max-width: 47.999rem) {
+  #tracks-table-body tr {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto);
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  #tracks-table-body tr > td {
+    padding: 0.25rem 0.75rem;
+    border-bottom: 0;
+    text-align: center;
+  }
+
+  /* artwork */
+  #tracks-table-body tr > td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0;
+  }
+
+  #tracks-table-body tr > td:nth-child(1) img {
+    height: 4.5rem;
+    width: 4.5rem;
+    border-radius: 0 0.5rem 0.5rem 0;
+    object-fit: cover;
+  }
+
+  /* rank, centred beside the artwork */
+  #tracks-table-body tr > td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    padding-block: 0.25rem;
+  }
+
+  #tracks-table-body tr > td:nth-child(2) > div {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  /* title, action strip and any open panel, full width */
+  #tracks-table-body tr > td:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 0.375rem 0.75rem 0.25rem;
+    text-align: center;
+  }
+
+  #tracks-table-body tr > td:nth-child(3) > .slim-actions-container {
+    align-items: center;
+    margin-top: 0;
+    gap: 0.375rem;
+  }
+
+  #tracks-table-body
+    tr
+    > td:nth-child(3)
+    .slim-actions-container
+    > div:last-child {
+    justify-content: center;
+    margin-top: 0;
+    gap: 0.375rem;
+  }
+
+  /* labelled meta lines */
+  #tracks-table-body tr > td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  #tracks-table-body tr > td:nth-child(5) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  #tracks-table-body tr > td:nth-child(6) {
+    grid-column: 1 / -1;
+    grid-row: 5;
+  }
+
+  #tracks-table-body tr > td:nth-child(7) {
+    grid-column: 1 / -1;
+    grid-row: 6;
+  }
+
+  #tracks-table-body tr > td:nth-child(n + 4) {
+    font-size: 0.875rem;
+  }
+
+  #tracks-table-body tr > td:nth-child(4) > div {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  #tracks-table-body tr > td:nth-child(4) > div > div:last-child {
+    margin-top: 0;
+  }
+
+  #tracks-table-body tr > td:nth-child(7) form {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  /* every cell names itself; the artwork is self-evident */
+  #tracks-table-body td[data-label]::before {
+    content: attr(data-label) ": ";
+    margin-right: 0.25rem;
+    font-weight: 700;
+    color: var(--color-header);
+  }
+
+  #tracks-table-body td.slim-hideable-image::before,
+  #tracks-table-body td:nth-child(3)::before {
+    content: none;
+  }
+
+  /* a row whose cell is empty takes no height */
+  #tracks-table-body tr:has(> td:nth-child(5).hidden) {
+    grid-template-rows: auto auto auto 0 auto auto;
+  }
+
+  #tracks-table-body tr:not(:has(> td:nth-child(7))) {
+    grid-template-rows: auto auto auto auto auto 0;
+  }
+
+  #tracks-table-body
+    tr:has(> td:nth-child(5).hidden):not(:has(> td:nth-child(7))) {
+    grid-template-rows: auto auto auto 0 auto 0;
+  }
+  /* slim mode hides the artwork, so the card drops to one column */
+  .slim-mode-html #tracks-table-body tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slim-mode-html #tracks-table-body tr > td:nth-child(2) {
+    grid-column: 1;
+  }
+}
