@@ -790,5 +790,17 @@ msgstr ""
 msgid "Logout"
 msgstr ""
 
+#: app/templates/base.html:186
+msgid "Skip to content"
+msgstr "コンテンツへスキップ"
+
+#: app/templates/login.html:90
+msgid "Login failed. Check your username and password."
+msgstr "ログインに失敗しました。ユーザー名とパスワードを確認してください。"
+
+#: app/templates/register.html:152
+msgid "Registration failed. Try again in a moment."
+msgstr "登録に失敗しました。しばらくしてからもう一度お試しください。"
+
 #~ msgid "Recommendations for You"
 #~ msgstr "あなたへのおすすめ"
