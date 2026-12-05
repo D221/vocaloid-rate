@@ -12,20 +12,20 @@ anyio==4.16.0
     #   starlette
 atproto==0.0.75
     # via vocaloid-rate (pyproject.toml)
-babel==2.18.0
+babel==2.19.0
     # via vocaloid-rate (pyproject.toml)
 bcrypt==5.0.0
     # via vocaloid-rate (pyproject.toml)
 beautifulsoup4==4.15.0
     # via vocaloid-rate (pyproject.toml)
-certifi==2026.10.23
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
     #   requests
 cffi==2.1.1
     # via cryptography
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via requests
 click==8.5.1
     # via
@@ -49,7 +49,7 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via atproto
 idna==3.20
     # via
@@ -58,7 +58,7 @@ idna==3.20
     #   requests
 jinja2==3.1.6
     # via vocaloid-rate (pyproject.toml)
-libipld==3.5.0
+libipld==4.0.0
     # via atproto
 mako==1.4.3
     # via alembic
