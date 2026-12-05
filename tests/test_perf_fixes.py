@@ -361,8 +361,9 @@ def test_vercel_serves_static_from_public_dir():
     root = Path(__file__).resolve().parents[1]
     cfg = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
     assert cfg["outputDirectory"] == "public"
-    assert str(cfg["buildCommand"]).endswith("copy_static.mjs")
-    assert (root / "scripts" / "copy_static.mjs").exists()
+    assert cfg["buildCommand"] == "npm run vercel-build"
+    pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    assert "vercel-build" in pkg["scripts"]
     # Catch-all rewrite still present (public/ is matched before it).
     assert any(r.get("source") == "/(.*)" for r in cfg["rewrites"])
     # Static cache header rule present.

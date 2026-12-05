@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "buildCommand": "node scripts/copy_static.mjs",
+  "buildCommand": "npm run vercel-build",
   "outputDirectory": "public",
   "rewrites": [
     {
