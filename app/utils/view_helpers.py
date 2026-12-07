@@ -1,14 +1,13 @@
 import json
 from datetime import datetime, timezone
 
-from babel.support import Translations
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app import models
 from app.constants import MAX_UNAUTHENTICATED_LIMIT
-from app.dependencies import templates
+from app.dependencies import Translations, templates
 
 
 def limit_ceiling(current_user) -> int | None:

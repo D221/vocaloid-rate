@@ -18,8 +18,9 @@ WORKDIR /app
 # Copy configuration and dependency files first for caching
 COPY pyproject.toml uv.lock package.json bun.lock babel.cfg ./
 
-# Install both Python and Bun dependencies
-RUN uv sync --locked
+# Install both Python and Bun dependencies. The i18n group (Babel) is only
+# needed to compile the .mo catalogues during the build.
+RUN uv sync --locked --group i18n
 RUN bun install --frozen-lockfile
 
 # Copy the entire application source code

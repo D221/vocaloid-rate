@@ -1,14 +1,13 @@
 import logging
 from datetime import timedelta
 
-from babel.support import Translations
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.auth import create_access_token, get_current_user, get_optional_current_user
-from app.dependencies import get_db, get_translations, templates
+from app.dependencies import Translations, get_db, get_translations, templates
 from app.security import ACCESS_TOKEN_EXPIRE_MINUTES
 
 logger = logging.getLogger(__name__)

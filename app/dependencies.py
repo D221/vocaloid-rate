@@ -3,7 +3,6 @@ import logging
 from functools import lru_cache
 from gettext import NullTranslations
 
-from babel.support import Translations
 from fastapi import Cookie, Depends, Request
 from fastapi.templating import Jinja2Templates
 
@@ -51,10 +50,16 @@ def get_locale(request: Request) -> str:
     return DEFAULT_LOCALE
 
 
-class TranslationProxy(Translations):
-    def __init__(
-        self, inner_translation: Translations | NullTranslations, language: str
-    ):
+class TranslationProxy(NullTranslations):
+    """Gettext catalogue wrapper that remembers the locale it was loaded for.
+
+    Subclasses the standard library ``NullTranslations`` so the runtime needs
+    only ``gettext``: Babel is a build-time tool (``pybabel`` compile/extract)
+    and its ~31 MB of locale data has no business in the function bundle.
+    """
+
+    def __init__(self, inner_translation: NullTranslations, language: str) -> None:
+        super().__init__()
         self._inner = inner_translation
         self._language = language
 
@@ -76,6 +81,11 @@ class TranslationProxy(Translations):
 
     def __getattr__(self, name: str):
         return getattr(self._inner, name)
+
+
+# Routes and template helpers annotate the catalogue with this name; it is the
+# object get_translations() returns, and its interface is plain gettext.
+Translations = TranslationProxy
 
 
 @lru_cache(maxsize=len(SUPPORTED_LOCALES))
@@ -107,7 +117,7 @@ def _load_translations(locale: str) -> TranslationProxy:
 
 def get_translations(
     locale: str = Depends(get_locale),
-) -> Translations | NullTranslations:
+) -> Translations:
     return _load_translations(locale)
 
 

@@ -112,3 +112,31 @@ false), so the `request_metrics` table must be created once, out-of-band:
 The recorder is **fail-open**: if the table is missing it logs **one warning per
 instance** and pauses recording — requests are never broken. Set
 `RECORD_METRICS_SAMPLE=20` only after the table exists.
+
+## Function bundle size and per-cold-start dependency installs
+
+[Measured] The production build logged
+`Bundle size (247.12 MB) exceeds the standard size; optimizing dependencies.`
+and every cold start logged `Installing runtime dependencies...` followed by
+`Runtime dependencies installed in 1.45s-1.54s` before the app imported. Once a
+Python function is over the size budget, Vercel installs the dependencies per
+instance instead of baking them into the image, so **each cold start pays that
+install in Active CPU on top of the imports**.
+
+The build's own size report (enable with `VERCEL_ANALYZE_BUILD_OUTPUT=1`) put
+`babel/locale-data` at **30.90 MB** and `docs/static/img` at **5.90 MB** among
+the largest items.
+
+What changed:
+
+- `babel` is **build-only** now (the `i18n` group in `pyproject.toml`, installed
+  with `uv sync --group i18n` / `uv run --group i18n`). The runtime reads the
+  same `.mo` catalogues through the standard library `gettext`
+  (`app/dependencies.py:TranslationProxy`).
+- `vercel.json -> functions["api/index.py"].excludeFiles` keeps `docs/`, `tests/`
+  and `assets/` out of the function bundle.
+- `requirements.txt` (what Vercel installs) no longer contains Babel; regenerate
+  it with `bun run deps:export` after touching dependencies.
+
+`tests/test_runtime_bundle.py` fails if Babel is imported at runtime, if it moves
+back into `[project.dependencies]`, or if the bundle excludes are dropped.

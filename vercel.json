@@ -2,6 +2,11 @@
   "version": 2,
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{docs/**,tests/**,assets/**,htmlcov/**,dist/**,build/**,**/*.md,**/*.map}"
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

@@ -1,7 +1,6 @@
 import json
 from datetime import datetime, timezone
 
-from babel.support import Translations
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -11,6 +10,7 @@ from app.auth import get_optional_current_user
 from app.config import get_public_base_url
 from app.constants import ENTITY_PAGE_LIMIT, VALID_PAGE_LIMITS
 from app.dependencies import (
+    Translations,
     get_db,
     get_slim_mode,
     get_translations,

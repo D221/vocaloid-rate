@@ -13,8 +13,6 @@ anyio==4.13.0
     #   starlette
 atproto==0.0.75
     # via vocaloid-rate
-babel==2.19.0
-    # via vocaloid-rate
 bcrypt==5.1.0
     # via vocaloid-rate
 beautifulsoup4==4.15.0

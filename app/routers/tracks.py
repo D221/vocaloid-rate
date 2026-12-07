@@ -2,7 +2,6 @@ import json
 from datetime import datetime
 
 import anyio
-from babel.support import Translations
 from fastapi import (
     APIRouter,
     Depends,
@@ -20,7 +19,7 @@ from sqlalchemy.orm import Session, contains_eager
 from app import crud, models
 from app.auth import get_current_user, get_optional_current_user
 from app.constants import get_resource_base_path
-from app.dependencies import get_db, get_locale, get_translations
+from app.dependencies import Translations, get_db, get_locale, get_translations
 from app.utils.uploads import read_upload_with_size_limit
 from app.utils.view_helpers import (
     build_limit_offset,
