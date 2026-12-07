@@ -140,3 +140,41 @@ What changed:
 
 `tests/test_runtime_bundle.py` fails if Babel is imported at runtime, if it moves
 back into `[project.dependencies]`, or if the bundle excludes are dropped.
+
+### After the diet (measured on `6df1f89c`)
+
+| Signal                                        | Before           | After          |
+| --------------------------------------------- | ---------------- | -------------- |
+| Build size report                             | 247.12 MB        | **221.37 MB**  |
+| "exceeds the standard size" warning           | yes              | **no**         |
+| `Installing runtime dependencies...` lines    | every cold start | **0**          |
+| `startup: init_cpu_ms` (per cold start)       | not logged       | **176-207 ms** |
+| cold `/` request `cpu_ms` (`request_metrics`) | 300-310 ms       | 254-299 ms     |
+
+So the per-instance `uv` install (~1.5 s of CPU every cold start) is gone, and
+the init CPU is only **~0.2 s** — not the ~1.3-1.5 s the earlier estimate
+assumed. `init_cpu_ms` was added next to `init_ms` because `init_ms` is wall time
+and includes waiting, which is not billed.
+
+[Inferred] This explains the original bill: ~300-600 cold starts/day x
+(1.5 s install + 0.2 s init + 0.3 s first request) = 600-1200 CPU-s/day, which
+matches the observed 600-1020 CPU-s/day. Removing the install should cut the
+largest term by more than half.
+
+The remaining **~250-300 ms** on a cold page is first-request work (Jinja
+template compilation and first SQLAlchemy use), not imports: a warm `/` render
+measured **~80 ms**. Jinja compiles each template once per process, so this is
+paid once per cold start and is the next target if cold CPU still matters.
+
+## Bot Protection (what changed in the firewall)
+
+[Measured] Firewall after the change: Bot Protection `Challenge` (was `Log`),
+AI Bots `Allow`, OWASP off, one custom rule `seo-files-bypass` that applies the
+`Bypass` action to `/robots.txt` and `/sitemap.xml`, so crawlers can always read
+them. A plain `curl` to `/` now returns **429 with `x-vercel-mitigated:
+challenge`**, while a real browser (Playwright/Chromium) loads the page normally.
+
+[Measured] Challenged requests never reach the function, so they cost no Active
+CPU. Verified bots (Googlebot/Bingbot) are excluded from Bot Protection by
+Vercel; the bypass rule exists because an unverified client would otherwise get
+a 429 for `robots.txt`/`sitemap.xml`, which crawlers read as a server error.
