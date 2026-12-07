@@ -106,7 +106,7 @@ sqlalchemy==2.0.58
     #   vocaloid-rate
 starlette==1.2.1
     # via fastapi
-tlds==2026102900
+tlds==2026112100
     # via atproto
 tomli==2.5.0 ; python_full_version < '3.11'
     # via alembic
