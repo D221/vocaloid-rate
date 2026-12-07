@@ -54,6 +54,39 @@ def test_app_imports_with_babel_blocked() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_cold_start_imports_skip_network_and_crypto_libraries() -> None:
+    """Importing the app must not pull in crawler/auth-only dependencies.
+
+    A crawler that hits an anonymous page costs one cold start; importing
+    ``requests`` (plus ``charset_normalizer``), ``bs4``, ``python-jose`` and
+    ``bcrypt`` there is ~0.4 s of CPU that route never uses. They are imported
+    inside the scraper/VocaDB/auth functions that need them instead.
+    """
+    heavy = ["requests", "bs4", "jose", "bcrypt", "charset_normalizer"]
+    script = (
+        "import sys\n"
+        "import app.main\n"
+        f"loaded = [name for name in {heavy!r} if name in sys.modules]\n"
+        "assert not loaded, loaded\n"
+    )
+    env = {
+        **os.environ,
+        "SECRET_KEY": "test-secret-key-for-import-check",
+        "DATABASE_URL": "",
+        "RUN_MIGRATIONS_ON_STARTUP": "0",
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_runtime_source_does_not_import_babel() -> None:
     offenders = [
         str(path.relative_to(ROOT))

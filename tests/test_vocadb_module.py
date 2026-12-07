@@ -18,7 +18,7 @@ class DummyResponse:
 
 def test_search_artist_returns_profile_url(monkeypatch):
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: DummyResponse({"items": [{"id": 123}]}),
     )
@@ -30,7 +30,7 @@ def test_search_artist_returns_profile_url(monkeypatch):
 
 def test_search_artist_returns_none_on_request_failure(monkeypatch):
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: DummyResponse(
             {},
@@ -50,7 +50,7 @@ def test_search_song_uses_japanese_fallback(monkeypatch):
         ]
     )
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: next(responses),
     )
@@ -62,7 +62,7 @@ def test_search_song_uses_japanese_fallback(monkeypatch):
 
 def test_search_song_returns_empty_when_artist_missing(monkeypatch):
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: DummyResponse({"items": []}),
     )
@@ -72,7 +72,7 @@ def test_search_song_returns_empty_when_artist_missing(monkeypatch):
 
 def test_fetch_lyrics_normalizes_labels_and_line_breaks(monkeypatch):
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: DummyResponse(
             {
@@ -105,7 +105,7 @@ def test_fetch_lyrics_normalizes_labels_and_line_breaks(monkeypatch):
 
 def test_fetch_lyrics_returns_empty_on_failure(monkeypatch):
     monkeypatch.setattr(
-        vocadb.requests,
+        requests,
         "get",
         lambda url, headers, timeout: DummyResponse(
             {},

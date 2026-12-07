@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app import models
+from app import scraper as scraper_module
 from app.services import scraping as scraping_service
 
 
@@ -39,7 +40,7 @@ def test_scrape_and_populate_task_marks_no_changes(
     statuses = []
     monkeypatch.setattr(scraping_service, "_get_db_session", session_factory)
     monkeypatch.setattr(
-        scraping_service.scraper,
+        scraper_module,
         "_scrape_single_page",
         lambda page: [
             {
@@ -71,7 +72,7 @@ def test_initial_scrape_task_adds_tracks_and_resets_state(monkeypatch, session_f
     statuses = []
     monkeypatch.setattr(scraping_service, "_get_db_session", session_factory)
     monkeypatch.setattr(
-        scraping_service.scraper,
+        scraper_module,
         "_scrape_single_page",
         lambda page: [
             {
@@ -206,7 +207,7 @@ def test_scrape_and_populate_task_updates_and_adds_tracks(monkeypatch, session_f
                 )
         return tracks
 
-    monkeypatch.setattr(scraping_service.scraper, "_scrape_single_page", fake_scrape)
+    monkeypatch.setattr(scraper_module, "_scrape_single_page", fake_scrape)
     monkeypatch.setattr(
         scraping_service,
         "write_scrape_status",

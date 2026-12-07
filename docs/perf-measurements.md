@@ -22,6 +22,28 @@ Postgres would only add _wait_ (not billed as Active CPU).
 (removed by lazy imports). Total ≈ **1.69 s** on this Windows machine; Linux on
 Vercel is [Guessed] similar or faster.
 
+## Lazy imports for crawler-driven cold starts (measured)
+
+[Measured] A crawler hitting an anonymous page used to pay for libraries that
+route never touches: `app.scraper` (imported by `app.services.scraping`) pulled
+in `requests` + `charset_normalizer` and `bs4`, and `app.auth` pulled in
+`python-jose` (which imports `cryptography`) and `bcrypt`.
+
+Both are now imported inside the functions that use them:
+
+- `app.services.scraping._scraper()` imports `app.scraper` on first scrape.
+- `app.vocadb._requests()` imports `requests` in the three VocaDB call sites.
+- `app.auth` imports `bcrypt` / `jose` inside the password and JWT helpers.
+
+[Measured] `time.process_time()` for `import app.main` (CPython 3.13, Windows,
+7 runs each, median): **1109 ms before → 922 ms after**, i.e. **~188 ms CPU per
+cold start**. With `RECORD_METRICS_SAMPLE=1` cold `/` requests measured at
+**~300-310 ms CPU** (Vercel/Linux), that is roughly **a third** of a cold page
+render's CPU.
+
+`tests/test_runtime_bundle.py` asserts that `import app.main` leaves `requests`,
+`bs4`, `jose`, `bcrypt` and `charset_normalizer` out of `sys.modules`.
+
 ## Cold-start CPU estimate (hypothesis)
 
 [Measured] Warm `import app.main` on CPython 3.13.14/Windows ≈ **1.69 s**; add a

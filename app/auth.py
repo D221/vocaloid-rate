@@ -2,10 +2,8 @@ import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 
-import bcrypt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
@@ -14,6 +12,10 @@ from app.database import SessionLocal
 from app.security import ALGORITHM
 
 logger = logging.getLogger(__name__)
+
+# bcrypt and python-jose (which imports cryptography) are imported inside the
+# functions that use them: an anonymous page view never verifies a password or
+# decodes a token, so a crawler-driven cold start skips that import CPU.
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
@@ -41,6 +43,8 @@ def get_or_create_local_user(db: Session) -> crud.models.User:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    import bcrypt
+
     # bcrypt expects bytes
     password_bytes = plain_password.encode("utf-8")
     hashed_bytes = hashed_password.encode("utf-8")
@@ -48,6 +52,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def get_password_hash(password: str) -> str:
+    import bcrypt
+
     # bcrypt expects bytes, and returns a hashed byte string
     password_bytes = password.encode("utf-8")
     salt = bcrypt.gensalt()
@@ -74,6 +80,8 @@ def authenticate_user(
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
+    from jose import jwt
+
     secret_key = get_secret_key()
     if secret_key is None:
         raise HTTPException(
@@ -128,6 +136,8 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    from jose import JWTError, jwt
+
     try:
         payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
         email: str | None = payload.get("sub")
@@ -157,6 +167,8 @@ async def get_optional_current_user(
     secret_key = get_secret_key()
     if secret_key is None:
         return None
+    from jose import JWTError, jwt
+
     try:
         payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
         email: str | None = payload.get("sub")

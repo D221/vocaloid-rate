@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app import crud, models, scraper
+from app import crud, models
 from app.constants import SCRAPE_STATUS_FILE
 from app.database import SessionLocal
 
@@ -12,6 +12,19 @@ logger = logging.getLogger(__name__)
 
 
 initial_scrape_in_progress = False
+
+
+def _scraper():
+    """Import the scraper (requests + BeautifulSoup) on first use.
+
+    Scraping only happens in the cron / first-run thread, while this module
+    is imported by the page routes. Importing requests (and its
+    charset_normalizer) and bs4 costs ~0.3 s of CPU on every cold start, so
+    keep them out of the startup path.
+    """
+    from app import scraper
+
+    return scraper
 
 
 def is_initial_scrape_in_progress() -> bool:
@@ -62,7 +75,7 @@ def initial_scrape_task() -> None:
             all_scraped_tracks = []
             for page in range(1, 7):
                 write_scrape_status(f"in_progress:{page}/6")
-                all_scraped_tracks.extend(scraper._scrape_single_page(page))
+                all_scraped_tracks.extend(_scraper()._scrape_single_page(page))
 
             logger.info(
                 "Full scrape finished. Found %s tracks. Adding to database...",
@@ -93,7 +106,7 @@ def scrape_and_populate_task() -> None:
     db = _get_db_session()
     try:
         logger.info("Smart Scrape: Checking page 1 for changes...")
-        scraped_page_1 = scraper._scrape_single_page(1)
+        scraped_page_1 = _scraper()._scrape_single_page(1)
         if not scraped_page_1:
             raise RuntimeError("Failed to scrape page 1.")
 
@@ -130,7 +143,7 @@ def scrape_and_populate_task() -> None:
             remaining_pages_tracks = []
             for page in range(2, 7):
                 write_scrape_status(f"in_progress:{page}/6")
-                remaining_pages_tracks.extend(scraper._scrape_single_page(page))
+                remaining_pages_tracks.extend(_scraper()._scrape_single_page(page))
             all_scraped_tracks = scraped_page_1 + remaining_pages_tracks
 
             # VALIDATION: Only update DB if we got all 300 tracks (6 pages)
@@ -201,7 +214,7 @@ def historical_scrape_task(date: str) -> None:
         # Scrape all 6 pages for the historical date
         for page in range(1, 7):
             logger.info(f"Fetching historical page {page} for date {date}...")
-            page_tracks = scraper._scrape_single_page(page, date=date)
+            page_tracks = _scraper()._scrape_single_page(page, date=date)
             all_scraped_tracks.extend(page_tracks)
 
         logger.info(

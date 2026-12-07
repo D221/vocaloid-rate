@@ -2,16 +2,23 @@ import logging
 from typing import Any
 from urllib.parse import quote
 
-import requests
-
 logger = logging.getLogger(__name__)
 
 VOCADB_API_BASE = "https://vocadb.net/api"
 VOCADB_BASE = "https://vocadb.net"
 
 
+def _requests():
+    """Import requests on first use: only VocaDB routes need it, and it
+    pulls charset_normalizer (~0.1 s of import CPU) into every cold start."""
+    import requests
+
+    return requests
+
+
 def search_artist(producer: str) -> str | None:
     """Searches for an artist on VocaDB and returns their URL."""
+    requests = _requests()
     headers = {"Accept": "application/json"}
     try:
         url = f"{VOCADB_API_BASE}/artists?query={quote(producer)}&maxResults=1&sort=FollowerCount"
@@ -36,6 +43,7 @@ def search_song(
     producer: str, title_en: str, title_jp: str | None = None
 ) -> dict[str, Any]:
     """Searches for a song on VocaDB and returns its URL and ID."""
+    requests = _requests()
     headers = {"Accept": "application/json"}
     try:
         # Step 1: Find the Artist ID
@@ -80,6 +88,7 @@ def search_song(
 
 def fetch_lyrics(song_id: int) -> list[dict[str, Any]]:
     """Fetches and normalizes lyrics for a song from VocaDB."""
+    requests = _requests()
     headers = {"Accept": "application/json"}
     try:
         api_url = f"{VOCADB_API_BASE}/songs/{song_id}?fields=Lyrics"
