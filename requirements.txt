@@ -15,7 +15,7 @@ atproto==0.0.75
     # via vocaloid-rate (pyproject.toml)
 babel==2.19.0
     # via vocaloid-rate (pyproject.toml)
-bcrypt==5.0.0
+bcrypt==5.1.0
     # via vocaloid-rate (pyproject.toml)
 beautifulsoup4==4.15.0
     # via vocaloid-rate (pyproject.toml)
@@ -48,9 +48,9 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via atproto
-idna==3.20
+idna==3.21
     # via
     #   anyio
     #   httpx
