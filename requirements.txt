@@ -32,7 +32,7 @@ click==8.5.1
     # via
     #   atproto
     #   uvicorn
-cryptography==50.0.2
+cryptography==51.0.1
     # via atproto
 dnspython==2.8.0
     # via atproto
