@@ -1,5 +1,7 @@
 {
   "scripts": {
+    "// --- DEPENDENCIES ---": "",
+    "deps:export": "uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt",
     "// --- CODE QUALITY ---": "",
     "lint:js": "eslint .",
     "lint:py": "uv run ruff check . && uv run ty check",

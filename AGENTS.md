@@ -72,7 +72,7 @@ The program MUST function across all supported deployment modes:
 - Python/Jinja strings extracted with Babel from `babel.cfg`; JS strings use `window._("...")` / `_('...')`, update `locales/js_translations.json` with `bun run i18n:extract:js`.
 - Compile translations with `bun run i18n:compile`.
 - Do not hand-edit generated artifacts unless the task is about that output: `app/static/css/app.css`, `app/static/js/*.min.js`, `locales/**/messages.mo`, `docs/docs/`, `docs/static/openapi.json`, `public/`, `dist/`, coverage output.
-- `requirements.txt` is generated from `uv`; update `pyproject.toml` and `uv.lock` first.
+- `requirements.txt` is the frozen runtime export of `uv.lock`; regenerate it with `bun run deps:export` after changing `pyproject.toml`/`uv.lock`. `tests/test_requirements_lock.py` fails if it drifts, because Vercel installs from it while CI installs from the lock.
 
 ## Testing Notes
 

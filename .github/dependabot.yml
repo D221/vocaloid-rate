@@ -1,8 +1,10 @@
 # Dependabot configuration.
 #
 # Dependency surfaces in this repo:
-#   - Python  : uv (pyproject.toml + uv.lock). requirements.txt is generated from
-#               uv, so it is deliberately NOT managed here.
+#   - Python  : uv (pyproject.toml + uv.lock). requirements.txt is a generated
+#               export of the lock and is checked by
+#               tests/test_requirements_lock.py, so a bump that drifts it fails
+#               CI instead of the deploy.
 #   - Root JS : bun (package.json + bun.lock) for lint/build/release tooling.
 #   - Docs    : npm (docs/package.json + docs/package-lock.json).
 #   - Docker  : python base image in ./Dockerfile.
