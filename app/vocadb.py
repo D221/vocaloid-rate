@@ -1,4 +1,6 @@
+import html
 import logging
+import re
 from typing import Any
 from urllib.parse import quote
 
@@ -6,6 +8,9 @@ logger = logging.getLogger(__name__)
 
 VOCADB_API_BASE = "https://vocadb.net/api"
 VOCADB_BASE = "https://vocadb.net"
+
+_HTML_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_HTML_TAG = re.compile(r"<[^>]+>")
 
 
 def _requests():
@@ -37,6 +42,73 @@ def search_artist(producer: str) -> str | None:
             "An unexpected error occurred during VocaDB artist search",
         )
     return None
+
+
+def _plain_text(value: str | None) -> str | None:
+    """VocaDB descriptions are HTML; keep their text and line breaks only."""
+    if not value:
+        return None
+    text = _HTML_TAG.sub("", _HTML_BREAK.sub("\n", value))
+    return html.unescape(text).strip() or None
+
+
+def fetch_artist(name: str) -> dict[str, Any] | None:
+    """Fetches a VocaDB artist profile (description, picture, links) by name.
+
+    Returns None only when VocaDB has no match; transport/HTTP failures
+    raise, so callers can tell "no such artist" (cacheable) from "VocaDB is
+    down" (must not be cached as a miss).
+    """
+    requests = _requests()
+    headers = {"Accept": "application/json"}
+    search_url = (
+        f"{VOCADB_API_BASE}/artists?query={quote(name)}&maxResults=1&sort=FollowerCount"
+    )
+    search_response = requests.get(search_url, headers=headers, timeout=10)
+    search_response.raise_for_status()
+    items = search_response.json().get("items") or []
+    if not items:
+        return None
+    artist_id = items[0]["id"]
+
+    detail_url = (
+        f"{VOCADB_API_BASE}/artists/{artist_id}"
+        "?fields=Description,MainPicture,Names,WebLinks,Tags"
+    )
+    detail_response = requests.get(detail_url, headers=headers, timeout=10)
+    detail_response.raise_for_status()
+    artist = detail_response.json()
+
+    picture = artist.get("mainPicture") or {}
+    # Tags come back alphabetical; keep the 10 most-used (roles like
+    # "deceased" / "illustrator" surface first).
+    top_tags = sorted(
+        artist.get("tags") or [], key=lambda t: t.get("count") or 0, reverse=True
+    )[:10]
+    tags = sorted(
+        name
+        for t in top_tags
+        if isinstance((name := (t.get("tag") or {}).get("name")), str)
+    )
+    links = [
+        {
+            "url": link["url"],
+            "label": link.get("description")
+            or (link.get("category") or "").removeprefix("WebLinkCategory.")
+            or link["url"],
+        }
+        for link in artist.get("webLinks") or []
+        if not link.get("disabled")
+    ]
+    return {
+        "artist_id": artist_id,
+        "url": f"{VOCADB_BASE}/Ar/{artist_id}",
+        "description": _plain_text(artist.get("description")),
+        "image_url": picture.get("urlThumb") or picture.get("urlSmallThumb"),
+        "followers": (artist.get("stats") or {}).get("followerCount"),
+        "tags": tags,
+        "links": links,
+    }
 
 
 def search_song(

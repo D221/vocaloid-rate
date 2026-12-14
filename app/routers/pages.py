@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -16,6 +17,7 @@ from app.dependencies import (
     get_translations,
     locale_template_response,
 )
+from app.services.producer_profiles import get_producer_profile
 from app.services.scraping import is_initial_scrape_in_progress
 from app.utils.view_helpers import (
     build_limit_offset,
@@ -683,11 +685,23 @@ async def view_producers_index(
 ):
     _ = translations.gettext
     producers = db.query(models.Producer).order_by(models.Producer.name).all()
+    # Avatars come only from profiles already cached (detail-page views and
+    # the daily cron backfill) — the index itself never calls VocaDB.
+    images: dict[int, str] = {}
+    for producer in producers:
+        if producer.vocadb_data:
+            try:
+                image_url = (json.loads(producer.vocadb_data) or {}).get("image_url")
+            except ValueError:
+                continue
+            if image_url:
+                images[producer.id] = image_url
     context = {
         "request": request,
         "current_user": current_user,
         "_": _,
         "entities": producers,
+        "images": images,
         "type": "producer",
         "title": _("Vocaloid Producers"),
         "subtitle": _(
@@ -721,13 +735,19 @@ async def view_producer_page(
         raise HTTPException(status_code=404, detail="Producer not found")
 
     tracks = _tracks_by_newest(producer.tracks)[:ENTITY_PAGE_LIMIT]
+    profile = get_producer_profile(db, producer)
+    profile_image = (profile or {}).get("image_url")
+    # JSON-LD/meta want plain text: unwrap markdown links to their labels.
+    description = re.sub(
+        r"\[([^\]]+)\]\([^)]+\)", r"\1", (profile or {}).get("description") or ""
+    ) or _("Vocaloid producer %(name)s on Vocaloid Rate.") % {"name": producer.name}
     entity_json_ld = {
         "@context": "https://schema.org",
         "@type": "MusicGroup",
         "name": producer.name,
-        "description": _("Vocaloid producer %(name)s on Vocaloid Rate.")
-        % {"name": producer.name},
+        "description": description,
         "genre": "Vocaloid",
+        **({"image": profile_image} if profile_image else {}),
         "track": [
             {
                 "@type": "MusicRecording",
@@ -745,14 +765,20 @@ async def view_producer_page(
         "entity": producer,
         "type": "producer",
         "tracks": tracks,
+        "profile": profile,
         "entity_json_ld": json.dumps(entity_json_ld),
         "title": _("%(name)s Vocaloid Songs") % {"name": producer.name},
         "subtitle": _("Newest Vocaloid tracks by %(name)s.") % {"name": producer.name},
         "meta_title": _("%(name)s Vocaloid Songs") % {"name": producer.name},
-        "meta_description": _(
-            "Browse %(name)s Vocaloid songs on Vocaloid Rate, sorted by newest uploads."
-        )
-        % {"name": producer.name},
+        "meta_description": (
+            description[:160]
+            if profile and profile.get("description")
+            else _(
+                "Browse %(name)s Vocaloid songs on Vocaloid Rate, "
+                "sorted by newest uploads."
+            )
+            % {"name": producer.name}
+        ),
     }
     return await _render_page("entity_view.html", request, translations, context)
 

@@ -9,6 +9,7 @@ from app import models
 from app.auth import get_current_user
 from app.config import is_local_mode
 from app.services.metrics import prune as prune_request_metrics
+from app.services.producer_profiles import refresh_stale_profiles
 from app.services.scraping import (
     read_scrape_status,
     scrape_and_populate_task,
@@ -51,6 +52,7 @@ def cron_scrape(
 ):
     background_tasks.add_task(scrape_and_populate_task)
     background_tasks.add_task(prune_request_metrics)
+    background_tasks.add_task(refresh_stale_profiles)
     return {"message": "Scraping task has been queued."}
 
 

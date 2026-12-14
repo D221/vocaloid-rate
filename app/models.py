@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     String,
     Table,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -189,6 +190,11 @@ class Producer(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String, index=True, unique=True)
     name_jp: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Cached VocaDB artist profile (JSON) and when it was last fetched.
+    vocadb_data: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vocadb_synced_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
 
     tracks: Mapped[list["Track"]] = relationship(
         "Track", secondary=track_producers, back_populates="producers"
