@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
-oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
 LOCAL_DEFAULT_EMAIL = "local@vocaloid-rate.local"
 
 
@@ -106,17 +105,36 @@ def get_db():
         db.close()
 
 
+def _user_for_token(
+    token: str, secret_key: str, db: Session
+) -> crud.models.User | None:
+    """Decode a JWT and return its user, or None for an invalid/unknown token."""
+    from jose import JWTError, jwt
+
+    try:
+        payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
+    except JWTError:
+        return None
+    email: str | None = payload.get("sub")
+    if email is None:
+        return None
+    return crud.get_user_by_email(db, email=email)
+
+
+def _request_token(request: Request, token: str | None) -> str | None:
+    """Bearer token wins; fall back to the cookie set by the login route."""
+    return token if token is not None else request.cookies.get("access_token")
+
+
 async def get_current_user(
-    request: Request,  # Add request
+    request: Request,
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> crud.models.User:
     if is_local_auth_mode():
         return get_or_create_local_user(db)
 
-    if token is None:
-        token = request.cookies.get("access_token")
-
+    token = _request_token(request, token)
     if token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -131,49 +149,26 @@ async def get_current_user(
             detail="Server configuration error: SECRET_KEY not set",
         )
 
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    from jose import JWTError, jwt
-
-    try:
-        payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
-        email: str | None = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
-    user = crud.get_user_by_email(db, email=email)
+    user = _user_for_token(token, secret_key, db)
     if user is None:
-        raise credentials_exception
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 
 async def get_optional_current_user(
-    request: Request,  # Add request
-    token: str | None = Depends(oauth2_scheme_optional),
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> crud.models.User | None:
     if is_local_auth_mode():
         return get_or_create_local_user(db)
 
-    if token is None:
-        token = request.cookies.get("access_token")
-
-    if token is None:
-        return None
+    token = _request_token(request, token)
     secret_key = get_secret_key()
-    if secret_key is None:
+    if token is None or secret_key is None:
         return None
-    from jose import JWTError, jwt
-
-    try:
-        payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
-        email: str | None = payload.get("sub")
-        if email is None:
-            return None
-    except JWTError:
-        return None
-    return crud.get_user_by_email(db, email=email)
+    return _user_for_token(token, secret_key, db)
