@@ -29,6 +29,9 @@ from app.utils.view_helpers import (
 
 router = APIRouter()
 
+# Every key /api/restore/ratings needs to recreate a track that is missing locally.
+_BACKUP_TRACK_FIELDS = {"link", "title", "producer", "voicebank", "published_date"}
+
 
 @router.get("/_/get_tracks", response_class=JSONResponse, tags=["Data"])
 def get_tracks_partial(
@@ -318,10 +321,30 @@ async def restore_ratings(
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="Invalid JSON file.")
 
+    # Validate the whole file before writing anything, so a bad item halfway
+    # through cannot leave a half-imported backup behind.
+    if not isinstance(backup_data, list):
+        raise HTTPException(
+            status_code=400, detail="JSON is not a valid ratings backup."
+        )
+    parsed: list[tuple[dict, datetime]] = []
+    for item in backup_data:
+        if not isinstance(item, dict) or not _BACKUP_TRACK_FIELDS.issubset(item):
+            raise HTTPException(
+                status_code=400, detail="JSON is not a valid ratings backup."
+            )
+        try:
+            published_date = datetime.fromisoformat(item["published_date"])
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=400, detail="Invalid published_date in ratings backup."
+            )
+        parsed.append((item, published_date))
+
     created_count = 0
     updated_count = 0
 
-    for item in backup_data:
+    for item, published_date in parsed:
         track = crud.get_track_by_link(db, item["link"])
         if not track:
             track_data = {
@@ -329,7 +352,7 @@ async def restore_ratings(
                 "title": item["title"],
                 "producer": item["producer"],
                 "voicebank": item["voicebank"],
-                "published_date": datetime.fromisoformat(item["published_date"]),
+                "published_date": published_date,
                 "title_jp": item.get("title_jp"),
                 "producer_jp": item.get("producer_jp"),
                 "voicebank_jp": item.get("voicebank_jp"),

@@ -102,3 +102,19 @@ def test_playlist_snapshot_for_playlist_endpoint(
         {"id": str(sample_tracks[0].id), "page": 1},
         {"id": str(sample_tracks[1].id), "page": 2},
     ]
+
+
+def test_restore_ratings_rejects_non_backup_shape(client_factory, user):
+    client = client_factory(current_user=user)
+    for payload in ({}, [{"title": "missing link"}]):
+        response = client.post(
+            "/api/restore/ratings",
+            files={
+                "file": (
+                    "ratings.json",
+                    json.dumps(payload).encode(),
+                    "application/json",
+                )
+            },
+        )
+        assert response.status_code == 400, payload
