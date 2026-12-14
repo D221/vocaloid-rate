@@ -87,9 +87,8 @@ def test_snapshot_is_private_no_store(client_factory, sample_tracks):
 def test_personalised_request_is_private_no_store(client_factory, sample_tracks):
     client = client_factory()
     # A session cookie marks the response as personalised even on a public path.
-    response = client.get(
-        "/api/playlist-snapshot", cookies={"access_token": "session-token"}
-    )
+    client.cookies.set("access_token", "session-token")
+    response = client.get("/api/playlist-snapshot")
     assert response.headers["cache-control"] == "private, no-store"
 
 
