@@ -12,6 +12,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["VocaDB"])
 
 
+def _lyric_sort_key(locale: str):
+    """Order lyric variants for the current locale: original first, Romaji, then the other."""
+
+    def key(lyric: dict) -> int:
+        label = lyric["label"]
+        preferred = "Japanese" if locale == "ja" else "English"
+        other = "English" if locale == "ja" else "Japanese"
+        if preferred in label:
+            return 0
+        if "Romaji" in label:
+            return 1
+        if other in label:
+            return 2
+        return 3
+
+    return key
+
+
 def _format_cached_lyrics(cached_lyrics, locale: str) -> list[dict[str, str]]:
     available_lyrics = []
     for lyric in cached_lyrics:
@@ -37,19 +55,7 @@ def _format_cached_lyrics(cached_lyrics, locale: str) -> list[dict[str, str]]:
             }
         )
 
-    available_lyrics.sort(
-        key=lambda lyric: (
-            0
-            if (locale == "ja" and "Japanese" in lyric["label"])
-            or (locale != "ja" and "English" in lyric["label"])
-            else 1
-            if "Romaji" in lyric["label"]
-            else 2
-            if (locale == "ja" and "English" in lyric["label"])
-            or (locale != "ja" and "Japanese" in lyric["label"])
-            else 3
-        )
-    )
+    available_lyrics.sort(key=_lyric_sort_key(locale))
     return available_lyrics
 
 
@@ -127,22 +133,5 @@ def get_vocadb_lyrics(
         db.commit()
         logger.info("Cached %s lyrics for track %s", len(available_lyrics), track_id)
 
-    def sort_key(lyric: dict[str, str]) -> int:
-        if locale == "ja":
-            if "Japanese" in lyric["label"]:
-                return 0
-            if "Romaji" in lyric["label"]:
-                return 1
-            if "English" in lyric["label"]:
-                return 2
-        else:
-            if "English" in lyric["label"]:
-                return 0
-            if "Romaji" in lyric["label"]:
-                return 1
-            if "Japanese" in lyric["label"]:
-                return 2
-        return 3
-
-    available_lyrics.sort(key=sort_key)
+    available_lyrics.sort(key=_lyric_sort_key(locale))
     return {"lyrics": available_lyrics}
