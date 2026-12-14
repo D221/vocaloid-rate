@@ -50,6 +50,12 @@ def scrape_and_populate(
 def cron_scrape(
     background_tasks: BackgroundTasks, _: None = Depends(require_cron_secret)
 ):
+    # Migrations first: on Vercel this daily cron is the only migration
+    # trigger (startup migrations are disabled there), and background tasks
+    # run sequentially, so the schema is current before scraping starts.
+    from app.main import run_migrations
+
+    background_tasks.add_task(run_migrations)
     background_tasks.add_task(scrape_and_populate_task)
     background_tasks.add_task(prune_request_metrics)
     background_tasks.add_task(refresh_stale_profiles)

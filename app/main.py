@@ -90,26 +90,37 @@ def _cache_status(cache_control: str | None) -> str:
     return "none"
 
 
-@asynccontextmanager
-async def app_lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+def _resource_base_path() -> Path:
     if getattr(sys, "frozen", False):
         # _MEIPASS is injected at runtime by PyInstaller, so it is not a real
         # attribute on sys and getattr keeps type checkers happy.
-        resource_base_path = Path(str(getattr(sys, "_MEIPASS")))  # noqa: B009
-    else:
-        resource_base_path = Path(__file__).resolve().parent.parent
+        return Path(str(getattr(sys, "_MEIPASS")))  # noqa: B009
+    return Path(__file__).resolve().parent.parent
+
+
+def run_migrations() -> None:
+    """Upgrade the database schema to Alembic head (idempotent).
+
+    Runs on startup everywhere except Vercel, where the daily cron
+    (/api/cron/scrape) calls it instead — serverless instances must not
+    race DDL migrations on cold start.
+    """
+    # Imported lazily: alembic is only needed when migrations actually run.
+    from alembic.config import Config
+
+    from alembic import command
+
+    alembic_cfg = Config(str(_resource_base_path() / "alembic.ini"))
+    command.upgrade(alembic_cfg, "head")
+
+
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    resource_base_path = _resource_base_path()
     set_resource_base_path(resource_base_path)
 
     if should_run_migrations_on_startup():
-        # Imported lazily: alembic is only needed when migrations run, which is
-        # never on Vercel (RUN_MIGRATIONS_ON_STARTUP defaults false there).
-        from alembic.config import Config
-
-        from alembic import command
-
-        alembic_ini_path = resource_base_path / "alembic.ini"
-        alembic_cfg = Config(str(alembic_ini_path))
-        command.upgrade(alembic_cfg, "head")
+        run_migrations()
     else:
         logger.info("Skipping Alembic migrations on startup.")
 
