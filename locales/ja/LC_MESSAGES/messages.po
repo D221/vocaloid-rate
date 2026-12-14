@@ -168,6 +168,15 @@ msgstr "ドキュメント"
 msgid "No tracks found for this %(type)s."
 msgstr "この%(type)sの楽曲は見つかりませんでした。"
 
+#: app/templates/entity_view.html:56
+#, python-format
+msgid "%(count)s followers on VocaDB"
+msgstr "%(count)s人のVocaDBフォロワー"
+
+#: app/templates/entity_view.html:74
+msgid "View on VocaDB"
+msgstr "VocaDBで見る"
+
 #: app/templates/explore.html:3 app/templates/explore.html:6
 #: app/templates/explore.html:10 app/templates/partials/header.html:275
 msgid "Explore"
