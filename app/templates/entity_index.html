@@ -18,7 +18,7 @@
     <div class="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
       {% for entity in entities %}
         <a
-          href="/{{ type }}/{{ entity.name }}"
+          href="/{{ type }}/{{ entity.name | urlencode }}"
           class="flex min-w-0 items-center gap-3 rounded border border-border bg-card-bg p-4 shadow-md transition-colors hover:bg-cyan-hover"
         >
           {% if images is defined and images.get(entity.id) %}
