@@ -23,7 +23,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.0",
+    # <10: anyio 4.13's pytest plugin imports _pytest.python.CallSpec2,
+    # removed in pytest 10. Lift once anyio/starlette are bumped together.
+    "pytest>=9.0.0,<10",
     "pytest-cov>=7.0.0",
     "ty>=0.0.33",
     "ruff>=0.17.5",
@@ -38,3 +40,13 @@ i18n = [
 # FastAPI declares dependencies and request metadata as calls in default
 # arguments (Depends(), Query(), Body(), ...), which B008 flags on every route.
 ignore = ["B008"]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    # anyio 4.13's pytest plugin imports _pytest.python.CallSpec2, renamed in
+    # pytest 9.2 and removed in pytest 10 (dev deps pin pytest<10 meanwhile).
+    "ignore:_pytest\\.python\\.CallSpec2 has been renamed:pytest.PytestRemovedIn10Warning",
+    # starlette 1.2.1's TestClient prefers httpx2, which breaks CI; drop this
+    # filter once httpx2 is adoptable and remove httpx from the test env.
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
