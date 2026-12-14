@@ -160,6 +160,31 @@ def test_producer_page_renders_cached_vocadb_profile(
     assert 'href="https://vocadb.net/Ar/1"' in response.text
 
 
+def test_producer_page_resolves_name_containing_slash(client_factory, db_session):
+    # Names like "Aa / ツーA" contain "/": Jinja urlencode leaves it literal
+    # and Starlette decodes %2F before routing, so both forms must resolve.
+    db_session.add(models.Producer(name="Aa / ツーA"))
+    db_session.commit()
+    client = client_factory()
+
+    literal = client.get("/producer/Aa%20/%20%E3%83%84%E3%83%BCA")
+    encoded = client.get("/producer/Aa%20%2F%20%E3%83%84%E3%83%BCA")
+
+    assert literal.status_code == 200
+    assert "Aa / ツーA" in literal.text
+    assert encoded.status_code == 200
+
+
+def test_voicebank_page_resolves_name_containing_slash(client_factory, db_session):
+    db_session.add(models.Voicebank(name="Leo/need"))
+    db_session.commit()
+
+    response = client_factory().get("/voicebank/Leo/need")
+
+    assert response.status_code == 200
+    assert "Leo/need" in response.text
+
+
 def test_recommendations_page_renders_for_authenticated_user(
     client_factory,
     db_session,
