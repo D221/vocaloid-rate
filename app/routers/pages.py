@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import datetime, timezone
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -716,7 +717,10 @@ async def view_producers_index(
     return await _render_page("entity_index.html", request, translations, context)
 
 
-@router.get("/producer/{producer_name}")
+# :path on both entity routes: names containing "/" (e.g. "Jamie Paige /
+# JamieP", voicebank "Leo/need") must resolve — Jinja's urlencode leaves "/"
+# literal and Starlette decodes %2F before routing, so [^/]+ would 404 them.
+@router.get("/producer/{producer_name:path}")
 async def view_producer_page(
     producer_name: str,
     request: Request,
@@ -728,7 +732,7 @@ async def view_producer_page(
     # Use ilike for case-insensitive lookup
     producer = (
         db.query(models.Producer)
-        .filter(models.Producer.name.ilike(producer_name))
+        .filter(models.Producer.name.ilike(unquote(producer_name)))
         .first()
     )
     if not producer:
@@ -811,7 +815,7 @@ async def view_voicebanks_index(
     return await _render_page("entity_index.html", request, translations, context)
 
 
-@router.get("/voicebank/{name}")
+@router.get("/voicebank/{name:path}")
 async def view_voicebank_page(
     name: str,
     request: Request,
@@ -821,7 +825,9 @@ async def view_voicebank_page(
 ):
     _ = translations.gettext
     voicebank = (
-        db.query(models.Voicebank).filter(models.Voicebank.name.ilike(name)).first()
+        db.query(models.Voicebank)
+        .filter(models.Voicebank.name.ilike(unquote(name)))
+        .first()
     )
     if not voicebank:
         raise HTTPException(status_code=404, detail="Voicebank not found")
