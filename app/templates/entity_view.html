@@ -31,7 +31,65 @@
 
   <div class="mx-auto my-8 max-w-4xl p-4">
     <h1 class="text-3xl font-bold text-header">{{ entity.name }}</h1>
+    {% if entity.name_jp and entity.name_jp != entity.name %}
+      <p class="text-sm text-gray-text italic">{{ entity.name_jp }}</p>
+    {% endif %}
     <p class="text-gray-text">{{ subtitle }}</p>
+    {% if profile %}
+      <section
+        class="mt-6 flex flex-col gap-4 rounded border border-border bg-card-bg p-4 shadow-md sm:flex-row"
+      >
+        {% if profile.image_url %}
+          <img
+            src="{{ profile.image_url }}"
+            alt="{{ entity.name }}"
+            class="h-24 w-24 shrink-0 rounded object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        {% endif %}
+        <div class="min-w-0">
+          {% if profile.description %}
+            <p class="text-sm whitespace-pre-line text-gray-text">
+              {{ profile.description_html | safe }}
+            </p>
+          {% endif %}
+          {% if profile.followers %}
+            <p class="mt-2 text-xs text-gray-text">
+              {{ _('%(count)s followers on VocaDB') % {'count': profile.followers} }}
+            </p>
+          {% endif %}
+          {% if profile.tags %}
+            <div class="mt-2 flex flex-wrap gap-1">
+              {% for tag in profile.tags %}
+                <span
+                  class="rounded border border-border px-1.5 py-0.5 text-xs text-gray-text"
+                  >{{ tag }}</span
+                >
+              {% endfor %}
+            </div>
+          {% endif %}
+          <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
+            {% for link in profile.links %}
+              <a
+                href="{{ link.url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded border border-border px-2 py-1 text-cyan-text hover:border-cyan-text"
+                >{{ link.label }}</a
+              >
+            {% endfor %}
+            <a
+              href="{{ profile.url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rounded border border-border px-2 py-1 text-cyan-text hover:border-cyan-text"
+              >{{ _('View on VocaDB') }}</a
+            >
+          </div>
+        </div>
+      </section>
+    {% endif %}
 
     <div class="mt-6 grid grid-cols-1 gap-4">
       {% for track in tracks %}

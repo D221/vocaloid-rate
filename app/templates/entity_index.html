@@ -19,9 +19,18 @@
       {% for entity in entities %}
         <a
           href="/{{ type }}/{{ entity.name }}"
-          class="min-w-0 rounded border border-border bg-card-bg p-4 shadow-md transition-colors hover:bg-cyan-hover"
+          class="flex min-w-0 items-center gap-3 rounded border border-border bg-card-bg p-4 shadow-md transition-colors hover:bg-cyan-hover"
         >
-          <h2 class="font-bold break-words text-cyan-text">
+          {% if images is defined and images.get(entity.id) %}
+            <img
+              src="{{ images[entity.id] }}"
+              alt="{{ entity.name }}"
+              class="h-10 w-10 shrink-0 rounded object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          {% endif %}
+          <h2 class="min-w-0 font-bold break-words text-cyan-text">
             {{ entity.name }}
           </h2>
         </a>
