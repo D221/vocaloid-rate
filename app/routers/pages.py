@@ -129,7 +129,7 @@ async def read_rated_tracks(
         locale=locale,
     )
 
-    all_producers, all_voicebanks = get_user_filter_options(db, user.id, locale)
+    all_producers, all_voicebanks = get_user_filter_options(db, locale)
     stats = crud.get_rating_statistics(db, user_id=user.id, locale=locale)
 
     context = {
@@ -464,20 +464,9 @@ async def read_root(
         locale=locale,
     )
 
-    limit_val = 10000
-    if effective_limit.isdigit():
-        limit_val = int(effective_limit)
-    # Clamp "all" (and any oversized explicit limit) for anonymous callers so a
-    # crawler cannot force a full-catalog render.
-    ceiling = limit_ceiling(current_user)
-    if ceiling is not None and limit_val > ceiling:
-        limit_val = ceiling
-
-    total_pages = 1
-    if limit_val != 10000:
-        total_pages = (total_tracks + limit_val - 1) // limit_val
-
-    skip = (page - 1) * limit_val if limit_val != 10000 else 0
+    limit_val, total_pages, skip = build_limit_offset(
+        effective_limit, total_tracks, page, ceiling=limit_ceiling(current_user)
+    )
 
     tracks = crud.get_tracks(
         db,
@@ -494,9 +483,7 @@ async def read_root(
         locale=locale,
     )
 
-    # Filter user ID 1 or current user for options
-    filter_user_id = user_id if user_id else 1
-    all_producers, all_voicebanks = get_user_filter_options(db, filter_user_id, locale)
+    all_producers, all_voicebanks = get_user_filter_options(db, locale)
     available_dates = crud.get_available_dates(db)
 
     last_update = crud.get_last_update_time(db)
@@ -570,18 +557,9 @@ async def read_recently_added(
         locale=locale,
     )
 
-    limit_val = 10000
-    if effective_limit.isdigit():
-        limit_val = int(effective_limit)
-    ceiling = limit_ceiling(current_user)
-    if ceiling is not None and limit_val > ceiling:
-        limit_val = ceiling
-
-    total_pages = 1
-    if limit_val != 10000:
-        total_pages = max(1, (total_tracks + limit_val - 1) // limit_val)
-
-    skip = (page - 1) * limit_val if limit_val != 10000 else 0
+    limit_val, total_pages, skip = build_limit_offset(
+        effective_limit, total_tracks, page, ceiling=limit_ceiling(current_user)
+    )
 
     tracks = crud.get_recently_added_tracks(
         db,
@@ -594,8 +572,7 @@ async def read_recently_added(
         user_id=user_id,
     )
 
-    filter_user_id = user_id if user_id else 1
-    all_producers, all_voicebanks = get_user_filter_options(db, filter_user_id, locale)
+    all_producers, all_voicebanks = get_user_filter_options(db, locale)
 
     context = {
         "request": request,
@@ -654,10 +631,6 @@ async def read_recommendations(
     }
 
     return await _render_page("recommendations.html", request, translations, context)
-
-
-def _tracks_by_newest(tracks):
-    return sorted(tracks, key=lambda t: t.published_date or datetime.min, reverse=True)
 
 
 @router.get("/explore")

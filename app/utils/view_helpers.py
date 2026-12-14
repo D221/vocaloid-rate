@@ -47,9 +47,7 @@ def collect_producers_and_voicebanks(
     return sorted(set(producers_flat)), sorted(set(voicebanks_flat))
 
 
-def get_user_filter_options(
-    db: Session, user_id: int, locale: str
-) -> tuple[list[str], list[str]]:
+def get_user_filter_options(db: Session, locale: str) -> tuple[list[str], list[str]]:
     # Query producers and voicebanks directly from their tables for efficiency
     p_name_col = models.Producer.name_jp if locale == "ja" else models.Producer.name
     v_name_col = models.Voicebank.name_jp if locale == "ja" else models.Voicebank.name
