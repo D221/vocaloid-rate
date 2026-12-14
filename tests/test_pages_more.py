@@ -1,3 +1,16 @@
+import datetime
+import json
+
+import pytest
+
+from app import models
+
+
+@pytest.fixture(autouse=True)
+def no_live_vocadb(monkeypatch):
+    monkeypatch.setattr("app.vocadb.fetch_artist", lambda name: None)
+
+
 def test_playlists_page_renders_for_authenticated_user(client_factory, user, playlist):
     client = client_factory(optional_user=user)
 
@@ -62,6 +75,23 @@ def test_producers_index_renders(client_factory, sample_tracks):
     assert "Producer B" in response.text
 
 
+def test_producers_index_renders_cached_vocadb_image(
+    client_factory, db_session, sample_tracks, monkeypatch
+):
+    producer = db_session.query(models.Producer).filter_by(name="Producer A").one()
+    producer.vocadb_data = json.dumps({"image_url": "https://vocadb.net/img/a.jpg"})
+    db_session.commit()
+    monkeypatch.setattr(
+        "app.vocadb.fetch_artist",
+        lambda name: pytest.fail("the index must not fetch VocaDB"),
+    )
+
+    response = client_factory().get("/producers")
+
+    assert response.status_code == 200
+    assert 'src="https://vocadb.net/img/a.jpg"' in response.text
+
+
 def test_voicebanks_index_renders(client_factory, sample_tracks):
     client = client_factory()
 
@@ -91,6 +121,43 @@ def test_entity_page_renders_track_thumbnail(client_factory, db_session, sample_
     assert response.status_code == 200
     assert 'src="https://img.youtube.com/vi/abc123/mqdefault.jpg"' in response.text
     assert 'alt="First Track"' in response.text
+
+
+def test_producer_page_renders_cached_vocadb_profile(
+    client_factory, db_session, sample_tracks, monkeypatch
+):
+    producer = db_session.query(models.Producer).filter_by(name="Producer A").one()
+    producer.name_jp = "プロデューサーA"
+    producer.vocadb_data = json.dumps(
+        {
+            "artist_id": 1,
+            "url": "https://vocadb.net/Ar/1",
+            "description": "Long-time [Vocaloid](https://example.com/v) producer.",
+            "image_url": "https://vocadb.net/img/1.jpg",
+            "followers": 1200,
+            "tags": ["deceased", "illustrator"],
+            "links": [{"url": "https://example.com", "label": "Official"}],
+        }
+    )
+    producer.vocadb_synced_at = datetime.datetime.now(datetime.timezone.utc).replace(
+        tzinfo=None
+    )
+    db_session.commit()
+    monkeypatch.setattr(
+        "app.vocadb.fetch_artist",
+        lambda name: pytest.fail("a fresh cache must not refetch VocaDB"),
+    )
+
+    response = client_factory().get("/producer/Producer%20A")
+
+    assert response.status_code == 200
+    assert "プロデューサーA" in response.text
+    assert '<a href="https://example.com/v"' in response.text
+    assert "[Vocaloid]" not in response.text
+    assert "1200 followers on VocaDB" in response.text
+    assert "deceased" in response.text
+    assert 'src="https://vocadb.net/img/1.jpg"' in response.text
+    assert 'href="https://vocadb.net/Ar/1"' in response.text
 
 
 def test_recommendations_page_renders_for_authenticated_user(

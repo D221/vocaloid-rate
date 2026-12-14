@@ -3,8 +3,16 @@
 Each test maps to a specific fix so regressions are caught at the right layer.
 """
 
+import pytest
+
 from app.constants import MAX_UNAUTHENTICATED_LIMIT
 from app.utils.view_helpers import build_limit_offset, limit_ceiling
+
+
+@pytest.fixture(autouse=True)
+def no_live_vocadb(monkeypatch):
+    monkeypatch.setattr("app.vocadb.fetch_artist", lambda name: None)
+
 
 # --- Fix 2: cap limit=all for unauthenticated requests -----------------------
 
