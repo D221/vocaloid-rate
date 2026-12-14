@@ -173,6 +173,9 @@ def test_robots_disallows_heavy_paths(client_factory):
     assert "Disallow: /_/" in body
     assert "Disallow: /api/" in body
     assert "Disallow: /*?limit=all" in body
+    # ?lang= variants canonicalize to the no-lang URL; don't spend crawl
+    # budget fetching duplicates of every page.
+    assert "Disallow: /*?lang=" in body
 
 
 # --- Phase 4: env-gated request metrics log -----------------------------------
