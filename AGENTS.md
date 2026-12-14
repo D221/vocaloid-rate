@@ -38,7 +38,7 @@ The program MUST function across all supported deployment modes:
 - JS lint: `bun run lint:js`
 - Full lint: `bun run lint`
 - Format: `bun run format`
-- Tests: `bun run test` or `uv run --with pytest pytest`
+- Tests: `bun run test` or `uv run pytest`
 - Coverage gate: `bun run test:cov`
 - Docker smoke build: `docker build . --file Dockerfile`
 - Docs generation: `python scripts/update_docs.py`, then `npm run build` in `docs/`
