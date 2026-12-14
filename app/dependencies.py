@@ -140,11 +140,12 @@ async def locale_template_response(
             db.close()
 
     response = templates.TemplateResponse(request, template_name, context)
-    # Only emit the language cookie when it actually changes, so repeat anonymous
-    # visitors (and crawlers that send no cookie) don't get a Set-Cookie on every
-    # response — which would otherwise defeat edge caching.
-    if request.cookies.get("language") != get_locale(request):
-        response.set_cookie(key="language", value=get_locale(request))
+    # Only emit the language cookie when it differs from the one the request
+    # carried, so a visitor who already chose "ja" is not sent a Set-Cookie on
+    # every response.
+    locale = get_locale(request)
+    if request.cookies.get("language") != locale:
+        response.set_cookie(key="language", value=locale)
     return response
 
 

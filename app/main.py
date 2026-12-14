@@ -127,7 +127,11 @@ async def app_lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         scrape_thread.start()
 
     if getattr(sys, "frozen", False):
-        threading.Timer(1.5, lambda: webbrowser.open("http://localhost:8000")).start()
+        # Match the port the bundled server listens on (UVICORN_PORT or 8000).
+        port = os.environ.get("UVICORN_PORT", "8000")
+        threading.Timer(
+            1.5, lambda: webbrowser.open(f"http://localhost:{port}")
+        ).start()
 
     logger.info(
         "startup: init_ms=%.0f init_cpu_ms=%.0f",
