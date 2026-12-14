@@ -14,6 +14,13 @@
     >
       {% if not is_recently_added_page %}
         <a href="{{ request.url.path }}?sort_by=rank" data-sort="rank">#</a>
+        <a
+          href="{{ request.url.path }}?sort_by=rank_change"
+          data-sort="rank_change"
+          title="{{ _('Biggest Movers') }}"
+          aria-label="{{ _('Biggest Movers') }}"
+          >Δ</a
+        >
       {% else %}
         #
       {% endif %}

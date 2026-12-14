@@ -13,8 +13,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_, asc, desc
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session
 
 from app import crud, models
 from app.auth import get_current_user, get_optional_current_user
@@ -90,48 +89,6 @@ def get_tracks_partial(
         locale=locale,
     )
 
-    # Re-fetch tracks with joined ratings if the user is authenticated to ensure template consistency
-    if current_user:
-        track_ids = [track.id for track in tracks]
-        tracks_query = (
-            db.query(models.Track)
-            .filter(models.Track.id.in_(track_ids))
-            .outerjoin(
-                models.Rating,
-                and_(
-                    models.Rating.track_id == models.Track.id,
-                    models.Rating.user_id == user_id,
-                ),
-            )
-            .options(contains_eager(models.Track.ratings))
-        )
-        # Preserve the original sort order
-        if sort_by == "rating":
-            tracks_query = tracks_query.order_by(
-                desc(models.Rating.rating)
-                if sort_dir == "desc"
-                else asc(models.Rating.rating)
-            )
-        elif sort_by == "published_date":
-            tracks_query = tracks_query.order_by(
-                desc(models.Track.published_date)
-                if sort_dir == "desc"
-                else asc(models.Track.published_date)
-            )
-        elif sort_by == "title":
-            tracks_query = tracks_query.order_by(
-                desc(models.Track.title)
-                if sort_dir == "desc"
-                else asc(models.Track.title)
-            )
-        else:
-            # Default to rank sorting with direction support
-            tracks_query = tracks_query.order_by(
-                desc(models.Track.rank)
-                if sort_dir == "desc"
-                else asc(models.Track.rank)
-            )
-        tracks = tracks_query.all()
     return build_tracks_partial_response(
         request=request,
         translations=translations,
@@ -489,6 +446,7 @@ def get_playlist_snapshot_endpoint(
         rank_filter=rank_filter,
         exact_rating_filter=exact_rating_filter,
         locale=locale,
+        ceiling=limit_ceiling(current_user),
     )
 
 
@@ -531,12 +489,14 @@ def get_playlist_snapshot_for_playlist_endpoint(
         sort_by=sort_by,
         sort_dir=sort_dir,
         locale=locale,
+        ceiling=limit_ceiling(current_user),
     )
 
 
 @router.get("/api/recently-added-snapshot", response_class=JSONResponse, tags=["Data"])
 def get_recently_added_snapshot_endpoint(
     db: Session = Depends(get_db),
+    current_user: models.User | None = Depends(get_optional_current_user),
     title_filter: str | None = None,
     producer_filter: str | None = None,
     voicebank_filter: str | None = None,
@@ -550,4 +510,5 @@ def get_recently_added_snapshot_endpoint(
         producer_filter=producer_filter,
         voicebank_filter=voicebank_filter,
         locale=locale,
+        ceiling=limit_ceiling(current_user),
     )

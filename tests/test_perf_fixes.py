@@ -395,3 +395,94 @@ def test_metrics_warns_once_when_table_missing(monkeypatch, caplog):
         metrics.record("/", 200, "human", 1.0, 0, False)
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
+
+
+# --- Round 2: sort whitelist, global rank-change order, snapshot ceiling ------
+
+
+def test_unknown_sort_value_is_ignored(client_factory, sample_tracks):
+    client = client_factory()
+    # These used to reach getattr(models.Track, sort_by) and 500 on .asc().
+    for sort_by in ("metadata", "to_dict", "nope"):
+        r = client.get("/_/get_tracks", params={"sort_by": sort_by})
+        assert r.status_code == 200, sort_by
+
+
+def test_rank_change_order_spans_the_whole_result_set(db_session):
+    from datetime import datetime
+
+    from app import crud, models
+
+    db = db_session
+    for i, (rank, previous) in enumerate(
+        [(1, 1), (2, 6), (3, 3), (4, 4), (5, 2), (6, 6)]
+    ):
+        track = models.Track(
+            title=f"T{i}",
+            producer="P",
+            voicebank="V",
+            published_date=datetime(2026, 1, 1),
+            link=f"https://x/{i}",
+            rank=rank,
+        )
+        db.add(track)
+        db.flush()
+        db.add(models.RankHistory(track_id=track.id, rank=previous))
+    db.commit()
+
+    page = crud.get_tracks(
+        db, limit=2, sort_by="rank_change", sort_dir="desc", rank_filter="all"
+    )
+
+    # Biggest movers first: T1 (+4), T4 (-3). Not just the page sorted by rank.
+    assert [t.title for t in page] == ["T1", "T4"]
+
+
+def test_snapshot_ceiling_caps_anonymous_ids():
+    from app import crud
+
+    ids = list(range(600))
+
+    assert len(crud._calculate_snapshot(ids, "10000", ceiling=500)) == 500
+    # Authenticated callers keep every id, as before.
+    assert len(crud._calculate_snapshot(ids, "10000", ceiling=None)) == 600
+    # A normal page size is never truncated, only page-numbered.
+    snapshot = crud._calculate_snapshot(ids[:3], "1", ceiling=500)
+    assert [entry["page"] for entry in snapshot] == [1, 2, 3]
+
+
+def test_authenticated_track_list_keeps_rank_change_order(
+    client_factory, db_session, user
+):
+    from datetime import datetime
+
+    from app import models
+
+    for i, (rank, previous) in enumerate(
+        [(1, 1), (2, 6), (3, 3), (4, 4), (5, 2), (6, 6)]
+    ):
+        track = models.Track(
+            title=f"Mover{i}",
+            producer="P",
+            voicebank="V",
+            published_date=datetime(2026, 1, 1),
+            link=f"https://x/m{i}",
+            rank=rank,
+        )
+        db_session.add(track)
+        db_session.flush()
+        db_session.add(models.RankHistory(track_id=track.id, rank=previous))
+    db_session.commit()
+
+    client = client_factory(current_user=user)
+    response = client.get(
+        "/_/get_tracks",
+        params={"sort_by": "rank_change", "sort_dir": "desc", "limit": "2"},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["table_body_html"]
+    # The two biggest movers must land on page 1 for logged-in users too (the
+    # removed re-fetch used to re-order the page by rank).
+    assert "Mover1" in html
+    assert "Mover4" in html

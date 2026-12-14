@@ -10,9 +10,68 @@ from sqlalchemy.sql.expression import exists
 from app import models, schemas
 from app.auth import get_password_hash
 
+# Columns the UI may sort by. Anything else in the query string is ignored so a
+# stray sort_by value cannot reach getattr() and crash the query builder.
+SORTABLE_COLUMNS = frozenset(
+    {"rank", "title", "producer", "voicebank", "published_date", "image_url", "id"}
+)
+
+
+def _apply_text_filters(
+    query,
+    title_filter: str | None = None,
+    producer_filter: str | None = None,
+    voicebank_filter: str | None = None,
+    locale: str = "en",
+):
+    """Apply the title/producer/voicebank filters shared by every track query."""
+    if title_filter:
+        term = f"%{title_filter}%"
+        query = query.filter(
+            or_(
+                models.Track.title.ilike(term),
+                models.Track.title_jp.ilike(term),
+            )
+        )
+    for column, jp_column, value in (
+        (models.Track.producer, models.Track.producer_jp, producer_filter),
+        (models.Track.voicebank, models.Track.voicebank_jp, voicebank_filter),
+    ):
+        if not value:
+            continue
+        term = f"%{value}%"
+        if locale == "ja":
+            query = query.filter(or_(column.ilike(term), jp_column.ilike(term)))
+        else:
+            query = query.filter(column.ilike(term))
+    return query
+
 
 def get_track_by_link(db: Session, link: str):
     return db.query(models.Track).filter(models.Track.link == link).first()
+
+
+def _previous_rank_subquery(db: Session):
+    """Most recent recorded rank for the row's track (snapshot taken pre-scrape)."""
+    return (
+        db.query(models.RankHistory.rank)
+        .filter(models.RankHistory.track_id == models.Track.id)
+        .order_by(models.RankHistory.recorded_at.desc())
+        .limit(1)
+        .correlate(models.Track)
+        .scalar_subquery()
+    )
+
+
+def _apply_sort(query, sort_by, sort_dir, default_order, sub_rank=None):
+    """Order by a whitelisted column, or by rank change, or by the caller's default."""
+    if sort_by == "rank_change" and sub_rank is not None:
+        movers = func.abs(func.coalesce(sub_rank - models.Track.rank, 0))
+        return query.order_by(movers.desc() if sort_dir != "asc" else movers.asc())
+    if sort_by in SORTABLE_COLUMNS:
+        column = getattr(models.Track, sort_by)
+        return query.order_by(column.desc() if sort_dir == "desc" else column.asc())
+    return query.order_by(default_order)
 
 
 def _sync_track_relationships(db: Session, db_track: models.Track):
@@ -113,18 +172,9 @@ def get_tracks(
         playlist_exists.label("is_in_playlist"),
     )
 
-    # Subquery for previous rank
-    # We want the most recent RankHistory record that isn't the current rank update
-    # During a scrape, we take a snapshot BEFORE updating.
-    # So the latest record in RankHistory IS the previous rank.
-    sub_rank = (
-        db.query(models.RankHistory.rank)
-        .filter(models.RankHistory.track_id == models.Track.id)
-        .order_by(models.RankHistory.recorded_at.desc())
-        .limit(1)
-        .correlate(models.Track)
-        .scalar_subquery()
-    )
+    # Subquery for previous rank: the latest RankHistory record is the rank as of
+    # the previous scrape (a snapshot is taken before ranks are overwritten).
+    sub_rank = _previous_rank_subquery(db)
     query = query.add_columns(sub_rank.label("previous_rank"))
 
     if rank_filter == "ranked":
@@ -150,6 +200,13 @@ def get_tracks(
         ),
     ).options(contains_eager(models.Track.ratings))
 
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
+
     if exact_rating_filter is not None:
         query = query.filter(models.Rating.rating == exact_rating_filter)
     elif rated_filter == "rated":
@@ -157,47 +214,26 @@ def get_tracks(
     elif rated_filter == "unrated":
         query = query.filter(models.Rating.id.is_(None))
 
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
+    if sort_by == "rating":
+        rating_column = models.Rating.rating
+        query = query.order_by(
+            nullslast(
+                rating_column.desc() if sort_dir == "desc" else rating_column.asc()
             )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
-
-    if sort_by:
-        sort_column = getattr(models.Track, sort_by, None)
-        if sort_column:
-            order_expression = (
-                sort_column.desc() if sort_dir == "desc" else sort_column.asc()
-            )
-            query = query.order_by(order_expression)
-        elif sort_by == "rating":
-            rating_column = models.Rating.rating
-            if sort_dir == "desc":
-                query = query.order_by(nullslast(rating_column.desc()))
-            else:
-                query = query.order_by(nullslast(rating_column.asc()))
+        )
     else:
-        if rank_filter == "unranked":
-            query = query.order_by(models.Track.published_date.desc())
-        else:
-            query = query.order_by(models.Track.rank.asc())
+        default_order = (
+            models.Track.published_date.desc()
+            if rank_filter == "unranked"
+            else models.Track.rank.asc()
+        )
+        query = _apply_sort(
+            query,
+            sort_by,
+            sort_dir,
+            default_order,
+            sub_rank=sub_rank,
+        )
 
     results = query.offset(skip).limit(limit).all()
 
@@ -227,13 +263,6 @@ def get_tracks(
                     track.rank_change_label = "same"
 
         final_tracks.append(track)
-
-    if sort_by == "rank_change":
-        # Sort by absolute rank change — biggest movers first
-        final_tracks.sort(
-            key=lambda t: abs(getattr(t, "rank_change", 0)),
-            reverse=(sort_dir != "asc"),
-        )
 
     return final_tracks
 
@@ -265,6 +294,13 @@ def get_tracks_count(
             )
         )
 
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
+
     # Apply the same rating filters as get_tracks for consistent counting
     if exact_rating_filter is not None or rated_filter in ["rated", "unrated"]:
         query = query.outerjoin(
@@ -281,29 +317,6 @@ def get_tracks_count(
             query = query.filter(models.Rating.id.isnot(None))
         elif rated_filter == "unrated":
             query = query.filter(models.Rating.id.is_(None))
-
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
 
     result = query.scalar()
     return int(result or 0)
@@ -322,38 +335,13 @@ def _recently_added_base_query(
     one_month_ago = datetime.now() - timedelta(days=30)
     query = query.filter(models.Track.published_date >= one_month_ago)
 
-    if title_filter:
-        search_term = f"%{title_filter}%"
-        query = query.filter(
-            or_(
-                models.Track.title.ilike(search_term),
-                models.Track.title_jp.ilike(search_term),
-            )
-        )
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
-
-    return query
+    return _apply_text_filters(
+        query,
+        title_filter=title_filter,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
 
 
 def get_recently_added_tracks(
@@ -884,11 +872,18 @@ def get_track_playlist_membership(db: Session, track_id: int, user_id: int) -> d
     return {"member_of": member_of, "not_member_of": not_member_of}
 
 
-def _calculate_snapshot(all_track_ids: list[int], limit: str) -> list[dict]:
+def _calculate_snapshot(
+    all_track_ids: list[int], limit: str, ceiling: int | None = None
+) -> list[dict]:
     """Helper to calculate page numbers for a list of track IDs."""
     limit_val = len(all_track_ids)
     if limit.isdigit() and int(limit) > 0:
         limit_val = int(limit)
+    # An oversized or "all" page collapses to the ceiling for anonymous callers,
+    # which also caps how many ids the response can carry.
+    if ceiling is not None and limit_val > ceiling:
+        limit_val = ceiling
+        all_track_ids = all_track_ids[:ceiling]
 
     snapshot = []
     if limit_val > 0:
@@ -911,6 +906,7 @@ def get_playlist_snapshot(
     rank_filter: str = "ranked",
     exact_rating_filter: int | None = None,
     locale: str = "en",
+    ceiling: int | None = None,
 ) -> list[dict]:
     """
     Gets a sorted list of all track IDs matching the filters,
@@ -950,55 +946,49 @@ def get_playlist_snapshot(
         query = query.filter(models.Track.id.notin_(user_ratings))
         rating_join_applied = False
 
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
 
-    if sort_by:
-        sort_column = getattr(models.Track, sort_by, None)
-        if sort_column:
-            order_expression = (
-                sort_column.desc() if sort_dir == "desc" else sort_column.asc()
+    default_order = (
+        models.Track.published_date.desc()
+        if rank_filter == "unranked"
+        else models.Track.rank.asc()
+    )
+    if sort_by == "rating":
+        if not rating_join_applied:
+            # Scoped to one user, else a track rated by several users is listed
+            # once per rating and its page numbers are wrong.
+            query = query.outerjoin(
+                models.Rating,
+                and_(
+                    models.Rating.track_id == models.Track.id,
+                    models.Rating.user_id == user_id,
+                ),
             )
-            query = query.order_by(order_expression)
-        elif sort_by == "rating":
-            if not rating_join_applied:
-                query = query.outerjoin(models.Rating)
-            rating_column = models.Rating.rating
-            if sort_dir == "desc":
-                query = query.order_by(nullslast(rating_column.desc()))
-            else:
-                query = query.order_by(nullslast(rating_column.asc()))
+        rating_column = models.Rating.rating
+        query = query.order_by(
+            nullslast(
+                rating_column.desc() if sort_dir == "desc" else rating_column.asc()
+            )
+        )
     else:
-        if rank_filter == "unranked":
-            query = query.order_by(models.Track.published_date.desc())
-        else:
-            query = query.order_by(models.Track.rank.asc())
+        query = _apply_sort(
+            query,
+            sort_by,
+            sort_dir,
+            default_order,
+            sub_rank=_previous_rank_subquery(db),
+        )
 
     # --- 2. Execute the query to get ALL matching track IDs in order ---
     all_track_ids_tuples = query.all()
     all_track_ids = [id_tuple[0] for id_tuple in all_track_ids_tuples]
 
-    return _calculate_snapshot(all_track_ids, limit)
+    return _calculate_snapshot(all_track_ids, limit, ceiling)
 
 
 def get_playlist_tracks_filtered(
@@ -1038,39 +1028,21 @@ def get_playlist_tracks_filtered(
                 models.Track.title_jp.ilike(search_term),
             )
         )
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
 
-    if sort_by:
-        sort_column = getattr(models.Track, sort_by, None)
-        if sort_column:
-            order_expression = (
-                sort_column.desc() if sort_dir == "desc" else sort_column.asc()
-            )
-            query = query.order_by(order_expression)
-    else:
-        # Default sort for playlists is their manually set position
-        query = query.order_by(models.PlaylistTrack.position.asc())
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
+
+    # Default sort for playlists is their manually set position.
+    query = _apply_sort(
+        query,
+        sort_by,
+        sort_dir,
+        default_order=models.PlaylistTrack.position.asc(),
+    )
 
     tracks = query.offset(skip).limit(limit).all()
     for track in tracks:
@@ -1103,28 +1075,13 @@ def get_playlist_tracks_count(
                 models.Track.title_jp.ilike(search_term),
             )
         )
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
+
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
 
     return query.scalar()
 
@@ -1140,6 +1097,7 @@ def get_playlist_snapshot_for_playlist(
     sort_by: str | None = None,
     sort_dir: str = "asc",
     locale: str = "en",
+    ceiling: int | None = None,
 ) -> list[dict]:
     """
     Gets a sorted list of all track IDs for a specific playlist,
@@ -1164,45 +1122,25 @@ def get_playlist_snapshot_for_playlist(
                 models.Track.title_jp.ilike(search_term),
             )
         )
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
+    query = _apply_text_filters(
+        query,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
 
     # --- 3. Apply sorting ---
-    if sort_by:
-        sort_column = getattr(models.Track, sort_by, None)
-        if sort_column:
-            order_expression = (
-                sort_column.desc() if sort_dir == "desc" else sort_column.asc()
-            )
-            query = query.order_by(order_expression)
-    else:
-        # Default sort for playlists is their manually set position
-        query = query.order_by(models.PlaylistTrack.position.asc())
+    query = _apply_sort(
+        query,
+        sort_by,
+        sort_dir,
+        default_order=models.PlaylistTrack.position.asc(),
+    )
 
     all_track_ids_tuples = query.all()
     all_track_ids = [id_tuple[0] for id_tuple in all_track_ids_tuples]
 
-    return _calculate_snapshot(all_track_ids, limit)
+    return _calculate_snapshot(all_track_ids, limit, ceiling)
 
 
 def get_recently_added_snapshot(
@@ -1212,6 +1150,7 @@ def get_recently_added_snapshot(
     producer_filter: str | None = None,
     voicebank_filter: str | None = None,
     locale: str = "en",
+    ceiling: int | None = None,
 ) -> list[dict]:
     """
     Gets a sorted list of all track IDs for recently added tracks,
@@ -1223,36 +1162,13 @@ def get_recently_added_snapshot(
     one_month_ago = datetime.now() - timedelta(days=30)
     query = query.filter(models.Track.published_date >= one_month_ago)
 
-    if title_filter:
-        search_term = f"%{title_filter}%"
-        query = query.filter(
-            or_(
-                models.Track.title.ilike(search_term),
-                models.Track.title_jp.ilike(search_term),
-            )
-        )
-    if producer_filter:
-        search_term = f"%{producer_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.producer.ilike(search_term),
-                    models.Track.producer_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.producer.ilike(search_term))
-    if voicebank_filter:
-        search_term = f"%{voicebank_filter}%"
-        if locale == "ja":
-            query = query.filter(
-                or_(
-                    models.Track.voicebank.ilike(search_term),
-                    models.Track.voicebank_jp.ilike(search_term),
-                )
-            )
-        else:
-            query = query.filter(models.Track.voicebank.ilike(search_term))
+    query = _apply_text_filters(
+        query,
+        title_filter=title_filter,
+        producer_filter=producer_filter,
+        voicebank_filter=voicebank_filter,
+        locale=locale,
+    )
 
     # Always sort by published_date descending for recently added
     query = query.order_by(models.Track.published_date.desc())
@@ -1260,7 +1176,7 @@ def get_recently_added_snapshot(
     all_track_ids_tuples = query.all()
     all_track_ids = [id_tuple[0] for id_tuple in all_track_ids_tuples]
 
-    return _calculate_snapshot(all_track_ids, limit)
+    return _calculate_snapshot(all_track_ids, limit, ceiling)
 
 
 def get_recommended_tracks(
@@ -1369,10 +1285,6 @@ def get_recommended_tracks(
 
 
 # User CRUD operations
-def get_user(db: Session, user_id: int) -> models.User | None:
-    return db.query(models.User).filter(models.User.id == user_id).first()
-
-
 def get_user_by_email(db: Session, email: str) -> models.User | None:
     return db.query(models.User).filter(models.User.email == email).first()
 
