@@ -18,6 +18,18 @@ from app.services.scraping import (
 router = APIRouter(tags=["Scraping"])
 
 
+def require_cron_secret(request: Request) -> None:
+    """Authorise scheduled calls via CRON_SECRET; shared by every cron endpoint."""
+    cron_secret = os.environ.get("CRON_SECRET")
+    if not cron_secret:
+        raise HTTPException(
+            status_code=503,
+            detail="CRON_SECRET is not configured for scheduled tasks.",
+        )
+    if request.headers.get("Authorization") != f"Bearer {cron_secret}":
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
 @router.post("/scrape")
 def scrape_and_populate(
     background_tasks: BackgroundTasks,
@@ -34,38 +46,18 @@ def scrape_and_populate(
 
 
 @router.get("/api/cron/scrape")
-def cron_scrape(request: Request, background_tasks: BackgroundTasks):
-    auth_header = request.headers.get("Authorization")
-    cron_secret = os.environ.get("CRON_SECRET")
-
-    if not cron_secret:
-        raise HTTPException(
-            status_code=503,
-            detail="CRON_SECRET is not configured for scheduled scraping.",
-        )
-
-    if auth_header != f"Bearer {cron_secret}":
-        raise HTTPException(status_code=401, detail="Unauthorized")
-
+def cron_scrape(
+    background_tasks: BackgroundTasks, _: None = Depends(require_cron_secret)
+):
     background_tasks.add_task(scrape_and_populate_task)
     background_tasks.add_task(prune_request_metrics)
     return {"message": "Scraping task has been queued."}
 
 
 @router.get("/api/cron/bot-bsky")
-def cron_bot_bsky(request: Request, background_tasks: BackgroundTasks):
-    auth_header = request.headers.get("Authorization")
-    cron_secret = os.environ.get("CRON_SECRET")
-
-    if not cron_secret:
-        raise HTTPException(
-            status_code=503,
-            detail="CRON_SECRET is not configured for scheduled tasks.",
-        )
-
-    if auth_header != f"Bearer {cron_secret}":
-        raise HTTPException(status_code=401, detail="Unauthorized")
-
+def cron_bot_bsky(
+    background_tasks: BackgroundTasks, _: None = Depends(require_cron_secret)
+):
     # Imported lazily: atproto (and its cryptography/libipld/httpx tree) is only
     # needed by this endpoint, so it must not be imported on every cold start.
     from scripts.bot_daily_top import run_bsky_bot
