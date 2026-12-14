@@ -1,3 +1,4 @@
+import pytest
 import requests
 
 from app import vocadb
@@ -114,3 +115,82 @@ def test_fetch_lyrics_returns_empty_on_failure(monkeypatch):
     )
 
     assert vocadb.fetch_lyrics(1) == []
+
+
+def test_fetch_artist_returns_normalized_profile(monkeypatch):
+    responses = iter(
+        [
+            DummyResponse({"items": [{"id": 42}]}),
+            DummyResponse(
+                {
+                    "name": "Producer A",
+                    "description": "<p>Vocaloid producer<br />since 2009</p>",
+                    "mainPicture": {"urlThumb": "https://vocadb.net/img/42.jpg"},
+                    "stats": {"followerCount": 1200},
+                    "tags": [
+                        {"tag": {"name": "rare"}, "count": 1},
+                        {"tag": {"name": "deceased"}, "count": 21},
+                        {"tag": {"name": "illustrator"}, "count": 2},
+                    ],
+                    "webLinks": [
+                        {
+                            "url": "https://example.com",
+                            "category": "WebLinkCategory.Official",
+                            "disabled": False,
+                        },
+                        {
+                            "url": "https://disabled.example",
+                            "category": "WebLinkCategory.Official",
+                            "disabled": True,
+                        },
+                    ],
+                }
+            ),
+        ]
+    )
+    urls = []
+
+    def fake_get(url, headers, timeout):
+        urls.append(url)
+        return next(responses)
+
+    monkeypatch.setattr(requests, "get", fake_get)
+
+    profile = vocadb.fetch_artist("Producer A")
+    assert profile is not None
+    # VocaDB 400s the whole detail request if any `fields` value is invalid
+    # (e.g. "Stats"), so pin the exact list we send.
+    assert urls[-1].endswith("?fields=Description,MainPicture,Names,WebLinks,Tags")
+
+    assert profile["artist_id"] == 42
+    assert profile["url"] == "https://vocadb.net/Ar/42"
+    assert profile["description"] == "Vocaloid producer\nsince 2009"
+    assert profile["image_url"] == "https://vocadb.net/img/42.jpg"
+    assert profile["followers"] == 1200
+    assert profile["tags"] == ["deceased", "illustrator", "rare"]
+    assert profile["links"] == [{"url": "https://example.com", "label": "Official"}]
+
+
+def test_fetch_artist_returns_none_when_no_artist_matches(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "get",
+        lambda url, headers, timeout: DummyResponse({"items": []}),
+    )
+
+    assert vocadb.fetch_artist("Unknown") is None
+
+
+def test_fetch_artist_raises_on_request_failure(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "get",
+        lambda url, headers, timeout: DummyResponse(
+            {},
+            requests.exceptions.RequestException("boom"),
+        ),
+    )
+
+    # Transport failures raise (not None) so callers don't cache them as misses.
+    with pytest.raises(requests.exceptions.RequestException):
+        vocadb.fetch_artist("Producer A")

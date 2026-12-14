@@ -92,6 +92,7 @@ def test_cron_scrape_requires_valid_bearer_token(client_factory, monkeypatch):
         "scrape_and_populate_task",
         lambda: seen.update(called=True),
     )
+    monkeypatch.setattr(scraping_router, "refresh_stale_profiles", lambda: None)
 
     bad_response = client.get("/api/cron/scrape")
     good_response = client.get(
