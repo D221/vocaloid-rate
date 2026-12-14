@@ -164,6 +164,7 @@ async def get_robots_txt():
         "Disallow: /_/\n"
         "Disallow: /api/\n"
         "Disallow: /*?limit=all\n"
+        "Disallow: /*?lang=\n"
         f"Sitemap: {base_url}/sitemap.xml\n"
     )
     return Response(content=content, media_type="text/plain")
