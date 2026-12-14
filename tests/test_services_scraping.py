@@ -234,3 +234,51 @@ def test_scrape_and_populate_task_updates_and_adds_tracks(monkeypatch, session_f
     finally:
         db.close()
     assert statuses[-1] == "completed"
+
+
+def test_incomplete_scrape_reports_error_status(monkeypatch, session_factory):
+    db = session_factory()
+    db.add(
+        models.Track(
+            title="Old Top",
+            producer="Producer A",
+            voicebank="Miku",
+            published_date=datetime(2025, 12, 1),
+            link="https://example.com/old-top",
+            rank=1,
+        )
+    )
+    db.commit()
+    db.close()
+
+    statuses = []
+    # One track per page: 6 total, below the 300-track validation threshold.
+    monkeypatch.setattr(
+        scraper_module,
+        "_scrape_single_page",
+        lambda page: [
+            {
+                "title": f"Track {page}",
+                "producer": "Producer A",
+                "voicebank": "Miku",
+                "published_date": datetime(2026, 1, page),
+                "link": f"https://example.com/{page}",
+                "title_jp": "",
+                "producer_jp": "",
+                "voicebank_jp": "",
+                "image_url": None,
+                "rank": page,
+            }
+        ],
+    )
+    monkeypatch.setattr(scraping_service, "_get_db_session", session_factory)
+    monkeypatch.setattr(
+        scraping_service,
+        "write_scrape_status",
+        lambda status: statuses.append(status),
+    )
+
+    scraping_service.scrape_and_populate_task()
+
+    # The finally block must not report success for a rejected scrape.
+    assert statuses[-1] == "error:incomplete_data"

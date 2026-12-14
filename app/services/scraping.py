@@ -153,7 +153,9 @@ def scrape_and_populate_task() -> None:
                     "Not updating database to avoid partial data.",
                     len(all_scraped_tracks),
                 )
-                write_scrape_status("error:incomplete_data")
+                # The finally block writes final_status, so the failure must be
+                # recorded here or it would be overwritten with "completed".
+                final_status = "error:incomplete_data"
                 return
 
             logger.info(
