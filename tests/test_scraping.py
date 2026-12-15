@@ -87,13 +87,19 @@ def test_cron_scrape_requires_valid_bearer_token(client_factory, monkeypatch):
     client = client_factory()
     monkeypatch.setenv("CRON_SECRET", "secret")
     seen = {"called": False}
+    order: list[str] = []
     monkeypatch.setattr(
         scraping_router,
         "scrape_and_populate_task",
-        lambda: seen.update(called=True),
+        lambda: (seen.update(called=True), order.append("scrape")),
     )
-    monkeypatch.setattr(scraping_router, "refresh_stale_profiles", lambda: None)
-    monkeypatch.setattr("app.main.run_migrations", lambda: seen.update(migrations=True))
+    monkeypatch.setattr(
+        scraping_router, "refresh_stale_profiles", lambda: order.append("profiles")
+    )
+    monkeypatch.setattr(
+        "app.main.run_migrations",
+        lambda: (seen.update(migrations=True), order.append("migrations")),
+    )
 
     bad_response = client.get("/api/cron/scrape")
     good_response = client.get(
@@ -105,6 +111,9 @@ def test_cron_scrape_requires_valid_bearer_token(client_factory, monkeypatch):
     assert good_response.status_code == 200
     assert seen["called"] is True
     assert seen.get("migrations") is True
+    # Migrations and the bounded profile refresh must finish before the
+    # long scrape starts, or a busy scrape day starves them both.
+    assert order.index("migrations") < order.index("profiles") < order.index("scrape")
 
 
 def test_scrape_status_endpoint_uses_service_read(client_factory, monkeypatch):
