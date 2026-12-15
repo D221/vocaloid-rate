@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from math import exp
 from statistics import median
@@ -74,6 +75,34 @@ def _apply_sort(query, sort_by, sort_dir, default_order, sub_rank=None):
     return query.order_by(default_order)
 
 
+# Collaboration separators in producer/voicebank credits: "A × B", "A＆B",
+# "A & B". Deliberately NOT "feat." (featured vocalist, not a co-producer),
+# "+", or the word "and" (part of names like "Aiobahn +81").
+_COLLAB_RE = re.compile(r"\s*(?:×|＆)\s*|\s+&\s+|^\s*&\s+")
+
+
+def _collab_pairs(segment: str, segment_jp: str | None) -> list[tuple[str, str | None]]:
+    """Expands one comma segment into (name, name_jp) pairs to link.
+
+    A collaboration credit ("picco × D.watt(IOSYS)") links both the combo
+    entity itself and each individual part, so collab tracks appear on the
+    individual producers' pages too. Japanese parts zip by index only when
+    their count matches the English parts; otherwise parts get no name_jp.
+    """
+    parts = [p.strip() for p in _COLLAB_RE.split(segment) if p.strip()]
+    if len(parts) <= 1:
+        return [(segment, segment_jp or None)]
+    jp_parts = (
+        [p.strip() for p in _COLLAB_RE.split(segment_jp) if p.strip()]
+        if segment_jp
+        else []
+    )
+    pairs: list[tuple[str, str | None]] = [(segment, segment_jp or None)]
+    for idx, part in enumerate(parts):
+        pairs.append((part, jp_parts[idx] if len(jp_parts) == len(parts) else None))
+    return pairs
+
+
 def _sync_track_relationships(db: Session, db_track: models.Track):
     """Syncs many-to-many relationships for a track based on its producer/voicebank strings."""
     # Sync Producers
@@ -86,18 +115,25 @@ def _sync_track_relationships(db: Session, db_track: models.Track):
         )
 
         producers = []
-        for i, name in enumerate(p_en):
-            if not name:
+        seen: set[str] = set()
+        for i, segment in enumerate(p_en):
+            if not segment:
                 continue
-            producer = (
-                db.query(models.Producer).filter(models.Producer.name == name).first()
-            )
-            if not producer:
-                name_jp = p_jp[i] if i < len(p_jp) else None
-                producer = models.Producer(name=name, name_jp=name_jp)
-                db.add(producer)
-                db.flush()
-            producers.append(producer)
+            segment_jp = p_jp[i] if i < len(p_jp) else None
+            for name, name_jp in _collab_pairs(segment, segment_jp):
+                if name in seen:
+                    continue
+                seen.add(name)
+                producer = (
+                    db.query(models.Producer)
+                    .filter(models.Producer.name == name)
+                    .first()
+                )
+                if not producer:
+                    producer = models.Producer(name=name, name_jp=name_jp)
+                    db.add(producer)
+                    db.flush()
+                producers.append(producer)
         db_track.producers = producers
 
     # Sync Voicebanks
@@ -110,18 +146,25 @@ def _sync_track_relationships(db: Session, db_track: models.Track):
         )
 
         voicebanks = []
-        for i, name in enumerate(v_en):
-            if not name:
+        seen_v: set[str] = set()
+        for i, segment in enumerate(v_en):
+            if not segment:
                 continue
-            voicebank = (
-                db.query(models.Voicebank).filter(models.Voicebank.name == name).first()
-            )
-            if not voicebank:
-                name_jp = v_jp[i] if i < len(v_jp) else None
-                voicebank = models.Voicebank(name=name, name_jp=name_jp)
-                db.add(voicebank)
-                db.flush()
-            voicebanks.append(voicebank)
+            segment_jp = v_jp[i] if i < len(v_jp) else None
+            for name, name_jp in _collab_pairs(segment, segment_jp):
+                if name in seen_v:
+                    continue
+                seen_v.add(name)
+                voicebank = (
+                    db.query(models.Voicebank)
+                    .filter(models.Voicebank.name == name)
+                    .first()
+                )
+                if not voicebank:
+                    voicebank = models.Voicebank(name=name, name_jp=name_jp)
+                    db.add(voicebank)
+                    db.flush()
+                voicebanks.append(voicebank)
         db_track.voicebanks = voicebanks
 
 
