@@ -168,3 +168,66 @@ def test_playlist_snapshot_filters_unrated_tracks(db_session, user, sample_track
         {"id": str(sample_tracks[1].id), "page": 1},
         {"id": str(sample_tracks[2].id), "page": 2},
     ]
+
+
+def _collab_track(db_session, slug, producer, producer_jp=""):
+    from datetime import datetime
+
+    return crud.create_track(
+        db_session,
+        {
+            "title": slug,
+            "producer": producer,
+            "voicebank": "Miku",
+            "published_date": datetime.now(),
+            "link": f"https://example.com/collab/{slug}",
+            "title_jp": "",
+            "producer_jp": producer_jp,
+            "voicebank_jp": "",
+            "image_url": None,
+            "rank": None,
+        },
+    )
+
+
+def test_collab_producer_links_combo_and_parts_with_jp_zip(db_session):
+    track = _collab_track(
+        db_session, "times", "Hitoshizuku × Yama△", "ひとしずく×やま△"
+    )
+
+    assert {p.name for p in track.producers} == {
+        "Hitoshizuku × Yama△",
+        "Hitoshizuku",
+        "Yama△",
+    }
+    by_name = {p.name: p for p in track.producers}
+    assert by_name["Hitoshizuku × Yama△"].name_jp == "ひとしずく×やま△"
+    assert by_name["Hitoshizuku"].name_jp == "ひとしずく"
+    assert by_name["Yama△"].name_jp == "やま△"
+
+
+def test_ampersand_collabs_split_but_feat_and_plus_do_not(db_session):
+    amp = _collab_track(db_session, "amp", "Aiobahn & TAK")
+    assert {p.name for p in amp.producers} == {"Aiobahn & TAK", "Aiobahn", "TAK"}
+
+    fullwidth = _collab_track(
+        db_session, "fullwidth", "MikitoP＆ keeno", "みきとP ＆ keeno"
+    )
+    assert {p.name for p in fullwidth.producers} == {
+        "MikitoP＆ keeno",
+        "MikitoP",
+        "keeno",
+    }
+    by_name = {p.name: p for p in fullwidth.producers}
+    assert by_name["MikitoP"].name_jp == "みきとP"
+    assert by_name["keeno"].name_jp == "keeno"
+
+    plus = _collab_track(db_session, "plus", "Aiobahn +81 & Explorers of the Internet")
+    assert {p.name for p in plus.producers} == {
+        "Aiobahn +81 & Explorers of the Internet",
+        "Aiobahn +81",
+        "Explorers of the Internet",
+    }
+
+    feat = _collab_track(db_session, "feat", "沫尾 feat. KAITO")
+    assert {p.name for p in feat.producers} == {"沫尾 feat. KAITO"}
