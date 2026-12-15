@@ -84,13 +84,15 @@ def _get_db_session() -> Session:
     return SessionLocal()
 
 
-def refresh_stale_profiles(limit: int = 50, delay: float = 0.25) -> int:
+def refresh_stale_profiles(limit: int = 40, delay: float = 0.25) -> int:
     """Cron backfill/refresh of the oldest stale producer profiles.
 
     Runs a bounded batch per invocation (the daily scrape cron), oldest
     `vocadb_synced_at` first, committing per producer — so a serverless
     timeout mid-batch just resumes next run, and the polite `delay` keeps
-    the request rate gentle. Returns how many producers were attempted.
+    the request rate gentle. The default batch is sized for a 60s
+    serverless invocation (~0.7s per producer: 2 requests + delay).
+    Returns how many producers were attempted.
     """
     db = _get_db_session()
     try:

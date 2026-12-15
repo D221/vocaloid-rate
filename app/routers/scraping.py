@@ -52,13 +52,16 @@ def cron_scrape(
 ):
     # Migrations first: on Vercel this daily cron is the only migration
     # trigger (startup migrations are disabled there), and background tasks
-    # run sequentially, so the schema is current before scraping starts.
+    # run sequentially, so the schema is current before anything else.
+    # Profile refresh runs before the scrape: bounded (~40 producers) and
+    # committed per producer, while a full scrape can eat the invocation's
+    # whole time budget — were it first, profiles would starve on busy days.
     from app.main import run_migrations
 
     background_tasks.add_task(run_migrations)
-    background_tasks.add_task(scrape_and_populate_task)
-    background_tasks.add_task(prune_request_metrics)
     background_tasks.add_task(refresh_stale_profiles)
+    background_tasks.add_task(prune_request_metrics)
+    background_tasks.add_task(scrape_and_populate_task)
     return {"message": "Scraping task has been queued."}
 
 
