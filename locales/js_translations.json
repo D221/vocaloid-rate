@@ -80,7 +80,11 @@
     "Failed to load rank history.": "Failed to load rank history.",
     "Track": "Track",
     "All": "All",
-    "Unranked": "Unranked"
+    "Unranked": "Unranked",
+    "Failed to clear rating.": "Failed to clear rating.",
+    "Loading...": "Loading...",
+    "Private": "Private",
+    "Public": "Public"
   },
   "ja": {
     "Add Note": "メモを追加",
@@ -163,6 +167,10 @@
     "Failed to load rank history.": "順位履歴の読み込みに失敗しました。",
     "Track": "トラック",
     "All": "すべて",
-    "Unranked": "ランク外"
+    "Unranked": "ランク外",
+    "Failed to clear rating.": "Failed to clear rating.",
+    "Loading...": "Loading...",
+    "Private": "Private",
+    "Public": "Public"
   }
 }
