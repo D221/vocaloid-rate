@@ -11,15 +11,15 @@ def _tags(html: str, pattern: str) -> list[str]:
     return re.findall(pattern, html)
 
 
-def test_star_rating_inputs_have_accessible_names(client_factory, user, sample_tracks):
+def test_rating_buttons_have_accessible_names(client_factory, user, sample_tracks):
     client = client_factory(optional_user=user)
 
     response = client.get("/")
 
     assert response.status_code == 200
-    radios = _tags(response.text, r"<input[^>]*name=\"rating\"[^>]*>")
-    assert radios, "expected star rating inputs on the homepage"
-    unnamed = [tag for tag in radios if "aria-label=" not in tag]
+    buttons = _tags(response.text, r"<button[^>]*data-open-rating-modal[^>]*>")
+    assert buttons, "expected rating buttons on the homepage"
+    unnamed = [tag for tag in buttons if "aria-label=" not in tag]
     assert unnamed == []
 
 
