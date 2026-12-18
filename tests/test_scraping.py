@@ -94,9 +94,6 @@ def test_cron_scrape_requires_valid_bearer_token(client_factory, monkeypatch):
         lambda: (seen.update(called=True), order.append("scrape")),
     )
     monkeypatch.setattr(
-        scraping_router, "refresh_stale_profiles", lambda: order.append("profiles")
-    )
-    monkeypatch.setattr(
         "app.main.run_migrations",
         lambda: (seen.update(migrations=True), order.append("migrations")),
     )
@@ -111,9 +108,43 @@ def test_cron_scrape_requires_valid_bearer_token(client_factory, monkeypatch):
     assert good_response.status_code == 200
     assert seen["called"] is True
     assert seen.get("migrations") is True
-    # Migrations and the bounded profile refresh must finish before the
-    # long scrape starts, or a busy scrape day starves them both.
-    assert order.index("migrations") < order.index("profiles") < order.index("scrape")
+    # Migrations run before the long scrape starts.
+    assert order.index("migrations") < order.index("scrape")
+
+
+def test_cron_vocadb_runs_migrations_then_profiles_and_songs(
+    client_factory, monkeypatch
+):
+    client = client_factory()
+    monkeypatch.setenv("CRON_SECRET", "secret")
+    order: list[str] = []
+    monkeypatch.setattr(
+        scraping_router,
+        "refresh_stale_profiles",
+        lambda deadline=None: (order.append("profiles"), 3)[1],
+    )
+    monkeypatch.setattr(
+        scraping_router,
+        "backfill_song_data",
+        lambda deadline=None: (order.append("songs"), 4)[1],
+    )
+    monkeypatch.setattr(scraping_router, "count_stale_profiles", lambda: 5)
+    monkeypatch.setattr(scraping_router, "count_stale_songs", lambda: 6)
+    monkeypatch.setattr("app.main.run_migrations", lambda: order.append("migrations"))
+
+    bad_response = client.get("/api/cron/vocadb")
+    good_response = client.get(
+        "/api/cron/vocadb",
+        headers={"Authorization": "Bearer secret"},
+    )
+
+    assert bad_response.status_code == 401
+    assert good_response.status_code == 200
+    assert order == ["migrations", "profiles", "songs"]
+    assert good_response.json()["profiles_attempted"] == 3
+    assert good_response.json()["songs_attempted"] == 4
+    assert good_response.json()["remaining_profiles"] == 5
+    assert good_response.json()["remaining_songs"] == 6
 
 
 def test_scrape_status_endpoint_uses_service_read(client_factory, monkeypatch):
