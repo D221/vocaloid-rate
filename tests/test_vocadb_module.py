@@ -144,6 +144,33 @@ def test_fetch_artist_returns_normalized_profile(monkeypatch):
                             "disabled": True,
                         },
                     ],
+                    "artistLinks": [
+                        {
+                            "linkType": "Label",
+                            "artist": {"id": 25, "name": "Crypton"},
+                        },
+                        {
+                            "linkType": "Group",
+                            "artist": {"id": 393, "name": "U/M/A/A"},
+                        },
+                    ],
+                    "artistLinksReverse": [
+                        {
+                            "linkType": "Group",
+                            "artist": {"id": 393, "name": "U/M/A/A"},
+                        }
+                    ],
+                    "relations": {
+                        "latestAlbums": [
+                            {
+                                "id": 58177,
+                                "name": "MIXTURE POP",
+                                "discType": "Album",
+                                "releaseDate": {"year": 2026},
+                            },
+                            {"name": "no id is skipped"},
+                        ]
+                    },
                 }
             ),
         ]
@@ -160,7 +187,10 @@ def test_fetch_artist_returns_normalized_profile(monkeypatch):
     assert profile is not None
     # VocaDB 400s the whole detail request if any `fields` value is invalid
     # (e.g. "Stats"), so pin the exact list we send.
-    assert urls[-1].endswith("?fields=Description,MainPicture,Names,WebLinks,Tags")
+    assert urls[-1].endswith(
+        "?fields=Description,MainPicture,Names,WebLinks,Tags,"
+        "ArtistLinks,ArtistLinksReverse&relations=LatestAlbums"
+    )
 
     assert profile["artist_id"] == 42
     assert profile["url"] == "https://vocadb.net/Ar/42"
@@ -169,6 +199,28 @@ def test_fetch_artist_returns_normalized_profile(monkeypatch):
     assert profile["followers"] == 1200
     assert profile["tags"] == ["deceased", "illustrator", "rare"]
     assert profile["links"] == [{"url": "https://example.com", "label": "Official"}]
+    assert profile["relations"] == [
+        {
+            "type": "Label",
+            "name": "Crypton",
+            "url": "https://vocadb.net/Ar/25",
+            "artist_type": None,
+        },
+        {
+            "type": "Group",
+            "name": "U/M/A/A",
+            "url": "https://vocadb.net/Ar/393",
+            "artist_type": None,
+        },
+    ]
+    assert profile["albums"] == [
+        {
+            "name": "MIXTURE POP",
+            "url": "https://vocadb.net/Al/58177",
+            "year": 2026,
+            "disc_type": "Album",
+        }
+    ]
 
 
 def test_fetch_artist_returns_none_when_no_artist_matches(monkeypatch):
@@ -194,3 +246,97 @@ def test_fetch_artist_raises_on_request_failure(monkeypatch):
     # Transport failures raise (not None) so callers don't cache them as misses.
     with pytest.raises(requests.exceptions.RequestException):
         vocadb.fetch_artist("Producer A")
+
+
+def test_youtube_video_id_parses_common_link_shapes():
+    assert (
+        vocadb.youtube_video_id("https://www.youtube.com/watch?v=XRymkHlMB-k")
+        == "XRymkHlMB-k"
+    )
+    assert vocadb.youtube_video_id("https://youtu.be/XRymkHlMB-k?t=3") == "XRymkHlMB-k"
+    assert vocadb.youtube_video_id("https://www.youtube.com/shorts/XRymkHlMB-k") == (
+        "XRymkHlMB-k"
+    )
+    assert vocadb.youtube_video_id("https://www.nicovideo.jp/watch/sm1") is None
+    assert vocadb.youtube_video_id(None) is None
+
+
+def test_fetch_song_by_pv_returns_trimmed_song(monkeypatch):
+    seen = []
+    payload = {
+        "id": 903547,
+        "songType": "Remix",
+        "tags": [
+            {"tag": {"name": "pop"}, "count": 1},
+            {"tag": {"name": "remix"}, "count": 9},
+        ],
+        "albums": [
+            {
+                "id": 51115,
+                "name": "CPK! Remix",
+                "releaseDate": {"year": 2026},
+            }
+        ],
+        "pvs": [
+            {
+                "service": "Youtube",
+                "pvType": "Original",
+                "url": "https://youtu.be/XRymkHlMB-k",
+            },
+            {
+                "service": "NicoNicoDouga",
+                "pvType": "Original",
+                "url": "https://www.nicovideo.jp/watch/sm1",
+            },
+            {
+                "service": "SoundCloud",
+                "pvType": "Original",
+                "url": "https://soundcloud.com/x",
+                "disabled": True,
+            },
+        ],
+    }
+
+    def fake_get(url, headers, timeout):
+        seen.append(url)
+        return DummyResponse(payload)
+
+    monkeypatch.setattr(requests, "get", fake_get)
+
+    song = vocadb.fetch_song_by_pv("XRymkHlMB-k")
+
+    assert "pvService=Youtube&pvId=XRymkHlMB-k" in seen[0]
+    assert song == {
+        "song_id": 903547,
+        "url": "https://vocadb.net/S/903547",
+        "song_type": "Remix",
+        "tags": ["pop", "remix"],
+        "albums": [
+            {"name": "CPK! Remix", "url": "https://vocadb.net/Al/51115", "year": 2026}
+        ],
+        "original_pv": {
+            "service": "NicoNicoDouga",
+            "url": "https://www.nicovideo.jp/watch/sm1",
+        },
+    }
+
+
+def test_fetch_song_by_pv_returns_none_for_unknown_pv(monkeypatch):
+    monkeypatch.setattr(
+        requests, "get", lambda url, headers, timeout: DummyResponse(None)
+    )
+
+    assert vocadb.fetch_song_by_pv("AAAAAAAAAAA") is None
+
+
+def test_fetch_song_by_pv_raises_on_request_failure(monkeypatch):
+    monkeypatch.setattr(
+        requests,
+        "get",
+        lambda url, headers, timeout: DummyResponse(
+            {}, requests.exceptions.RequestException("boom")
+        ),
+    )
+
+    with pytest.raises(requests.exceptions.RequestException):
+        vocadb.fetch_song_by_pv("XRymkHlMB-k")

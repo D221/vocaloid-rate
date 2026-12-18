@@ -73,6 +73,51 @@ def test_producers_index_renders(client_factory, sample_tracks):
     assert response.status_code == 200
     assert "Producer A" in response.text
     assert "Producer B" in response.text
+    assert "2 tracks" in response.text
+    assert "1 track" in response.text
+
+
+def test_voicebanks_index_renders_track_counts(client_factory, sample_tracks):
+    client = client_factory()
+
+    response = client.get("/voicebanks")
+
+    assert response.status_code == 200
+    assert response.text.count("1 track") == 3
+    assert "1 tracks" not in response.text
+
+
+def test_producers_index_sorts_by_track_count(
+    client_factory, db_session, sample_tracks
+):
+    producer = db_session.query(models.Producer).filter_by(name="Producer A").one()
+    producer.name = "Zzz Producer"
+    db_session.commit()
+    client = client_factory()
+
+    by_name = client.get("/producers")
+    by_tracks = client.get("/producers?sort=tracks")
+
+    assert by_name.status_code == 200
+    assert by_tracks.status_code == 200
+    assert by_name.text.index("Producer B") < by_name.text.index("Zzz Producer")
+    assert by_tracks.text.index("Zzz Producer") < by_tracks.text.index("Producer B")
+
+
+def test_voicebanks_index_sorts_by_track_count(
+    client_factory, db_session, sample_tracks
+):
+    db_session.add(models.Voicebank(name="Aaa"))
+    db_session.commit()
+    client = client_factory()
+
+    by_name = client.get("/voicebanks")
+    by_tracks = client.get("/voicebanks?sort=tracks")
+
+    assert by_name.status_code == 200
+    assert by_tracks.status_code == 200
+    assert by_name.text.index("Aaa") < by_name.text.index("Miku")
+    assert by_tracks.text.index("Miku") < by_tracks.text.index("Aaa")
 
 
 def test_producers_index_renders_cached_vocadb_image(
@@ -100,6 +145,23 @@ def test_voicebanks_index_renders(client_factory, sample_tracks):
     assert response.status_code == 200
     assert "Miku" in response.text
     assert "Luka" in response.text
+
+
+def test_voicebanks_index_renders_cached_vocadb_image(
+    client_factory, db_session, sample_tracks, monkeypatch
+):
+    voicebank = db_session.query(models.Voicebank).filter_by(name="Miku").one()
+    voicebank.vocadb_data = json.dumps({"image_url": "https://vocadb.net/img/m.jpg"})
+    db_session.commit()
+    monkeypatch.setattr(
+        "app.vocadb.fetch_artist",
+        lambda name: pytest.fail("the index must not fetch VocaDB"),
+    )
+
+    response = client_factory().get("/voicebanks")
+
+    assert response.status_code == 200
+    assert 'src="https://vocadb.net/img/m.jpg"' in response.text
 
 
 def test_entity_page_sorts_tracks_by_newest_first(client_factory, sample_tracks):
@@ -185,6 +247,43 @@ def test_voicebank_page_resolves_name_containing_slash(client_factory, db_sessio
     assert "Leo/need" in response.text
 
 
+def test_voicebank_page_renders_cached_vocadb_profile(
+    client_factory, db_session, sample_tracks, monkeypatch
+):
+    voicebank = db_session.query(models.Voicebank).filter_by(name="Miku").one()
+    voicebank.name_jp = "初音ミク"
+    voicebank.vocadb_data = json.dumps(
+        {
+            "artist_id": 1,
+            "url": "https://vocadb.net/Ar/1",
+            "description": "A [singing synthesizer](https://example.com/miku).",
+            "image_url": "https://vocadb.net/img/1.jpg",
+            "followers": 5000,
+            "tags": ["VOCALOID2", "blue hair"],
+            "links": [{"url": "https://example.com", "label": "Official"}],
+        }
+    )
+    voicebank.vocadb_synced_at = datetime.datetime.now(datetime.timezone.utc).replace(
+        tzinfo=None
+    )
+    db_session.commit()
+    monkeypatch.setattr(
+        "app.vocadb.fetch_artist",
+        lambda name: pytest.fail("a fresh cache must not refetch VocaDB"),
+    )
+
+    response = client_factory().get("/voicebank/Miku")
+
+    assert response.status_code == 200
+    assert "初音ミク" in response.text
+    assert '<a href="https://example.com/miku"' in response.text
+    assert "[singing synthesizer]" not in response.text
+    assert "5000 followers on VocaDB" in response.text
+    assert "VOCALOID2" in response.text
+    assert 'src="https://vocadb.net/img/1.jpg"' in response.text
+    assert 'href="https://vocadb.net/Ar/1"' in response.text
+
+
 def test_recommendations_page_renders_for_authenticated_user(
     client_factory,
     db_session,
@@ -215,3 +314,76 @@ def test_login_and_register_pages_render_when_not_local(client_factory, monkeypa
 
     assert login_response.status_code == 200
     assert register_response.status_code == 200
+
+
+def test_producer_page_renders_relations_and_discography(
+    client_factory, db_session, sample_tracks
+):
+    producer = db_session.query(models.Producer).filter_by(name="Producer A").one()
+    producer.vocadb_data = json.dumps(
+        {
+            "artist_id": 1,
+            "url": "https://vocadb.net/Ar/1",
+            "relations": [
+                {
+                    "type": "Label",
+                    "name": "Crypton Future Media",
+                    "url": "https://vocadb.net/Ar/25",
+                    "artist_type": "Label",
+                }
+            ],
+            "albums": [
+                {
+                    "name": "MIXTURE POP",
+                    "url": "https://vocadb.net/Al/58177",
+                    "year": 2026,
+                    "disc_type": "Album",
+                }
+            ],
+        }
+    )
+    producer.vocadb_synced_at = datetime.datetime.now(datetime.timezone.utc).replace(
+        tzinfo=None
+    )
+    db_session.commit()
+
+    response = client_factory().get("/producer/Producer%20A")
+
+    assert response.status_code == 200
+    assert "Crypton Future Media" in response.text
+    assert 'href="https://vocadb.net/Ar/25"' in response.text
+    assert "Discography" in response.text
+    assert 'href="https://vocadb.net/Al/58177"' in response.text
+
+
+def test_entity_page_renders_cached_track_song_data(
+    client_factory, db_session, sample_tracks
+):
+    sample_tracks[0].vocadb_song_id = 903547
+    sample_tracks[0].vocadb_data = json.dumps(
+        {
+            "song_id": 903547,
+            "url": "https://vocadb.net/S/903547",
+            "tags": ["remix"],
+            "albums": [
+                {
+                    "name": "CPK! Remix",
+                    "url": "https://vocadb.net/Al/51115",
+                    "year": 2026,
+                }
+            ],
+            "original_pv": {
+                "service": "NicoNicoDouga",
+                "url": "https://www.nicovideo.jp/watch/sm1",
+            },
+        }
+    )
+    db_session.commit()
+
+    response = client_factory().get("/producer/Producer%20A")
+
+    assert response.status_code == 200
+    assert ">remix</a" in response.text
+    assert 'href="https://vocadb.net/Al/51115"' in response.text
+    assert 'href="https://www.nicovideo.jp/watch/sm1"' in response.text
+    assert "Original PV" in response.text

@@ -84,3 +84,32 @@ def test_vocadb_lyrics_endpoint_caches_fetched_lyrics(
         .count()
         == 1
     )
+
+
+def test_vocadb_search_prefers_stored_track_song_id(
+    client_factory, db_session, sample_tracks, monkeypatch
+):
+    track = sample_tracks[0]
+    track.vocadb_song_id = 903547
+    db_session.commit()
+    client = client_factory()
+    monkeypatch.setattr(
+        vocadb_router.vocadb,
+        "search_song",
+        lambda *args: {"url": None, "song_id": None},
+    )
+
+    response = client.get(
+        "/api/vocadb_search",
+        params={
+            "producer": "Producer A",
+            "title_en": "First Track",
+            "track_id": track.id,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "url": "https://vocadb.net/S/903547",
+        "song_id": 903547,
+    }

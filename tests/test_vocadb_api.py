@@ -1,3 +1,5 @@
+import pytest
+
 from app import models
 from app.routers import vocadb as vocadb_router
 
@@ -101,3 +103,33 @@ def test_vocadb_lyrics_returns_empty_when_no_song_found(
 
     assert response.status_code == 200
     assert response.json() == {"lyrics": []}
+
+
+def test_lyrics_use_stored_song_id_without_searching(
+    client_factory,
+    db_session,
+    sample_tracks,
+    monkeypatch,
+):
+    track = sample_tracks[2]
+    track.vocadb_song_id = 42
+    db_session.commit()
+    client = client_factory()
+    monkeypatch.setattr(
+        vocadb_router.vocadb,
+        "search_song",
+        lambda *args: pytest.fail("a stored song id needs no VocaDB search"),
+    )
+    seen = {}
+
+    def fake_fetch(song_id):
+        seen["song_id"] = song_id
+        return []
+
+    monkeypatch.setattr(vocadb_router.vocadb, "fetch_lyrics", fake_fetch)
+
+    response = client.get(f"/api/lyrics/{track.id}")
+
+    assert response.status_code == 200
+    assert response.json() == {"lyrics": []}
+    assert seen["song_id"] == 42
