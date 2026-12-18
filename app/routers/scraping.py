@@ -1,4 +1,6 @@
+import logging
 import os
+import time
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -9,12 +11,23 @@ from app import models
 from app.auth import get_current_user
 from app.config import is_local_mode
 from app.services.metrics import prune as prune_request_metrics
-from app.services.producer_profiles import refresh_stale_profiles
+from app.services.producer_profiles import (
+    count_stale_profiles,
+    refresh_stale_profiles,
+)
 from app.services.scraping import (
     read_scrape_status,
     scrape_and_populate_task,
     write_scrape_status,
 )
+from app.services.vocadb_songs import backfill_song_data, count_stale_songs
+
+logger = logging.getLogger(__name__)
+
+# Leave headroom under the 300s Hobby Fluid Compute limit for migrations,
+# in-flight request timeout and commits after the budget expires.
+VOCADB_CRON_BUDGET_SECONDS = 240.0
+_VOCADB_PROFILE_SHARE = 0.4
 
 router = APIRouter(tags=["Scraping"])
 
@@ -53,16 +66,47 @@ def cron_scrape(
     # Migrations first: on Vercel this daily cron is the only migration
     # trigger (startup migrations are disabled there), and background tasks
     # run sequentially, so the schema is current before anything else.
-    # Profile refresh runs before the scrape: bounded (~40 producers) and
-    # committed per producer, while a full scrape can eat the invocation's
-    # whole time budget — were it first, profiles would starve on busy days.
     from app.main import run_migrations
 
     background_tasks.add_task(run_migrations)
-    background_tasks.add_task(refresh_stale_profiles)
     background_tasks.add_task(prune_request_metrics)
     background_tasks.add_task(scrape_and_populate_task)
     return {"message": "Scraping task has been queued."}
+
+
+@router.get("/api/cron/vocadb")
+def cron_vocadb(_: None = Depends(require_cron_secret)):
+    """Bounded VocaDB cache backfill/refresh for Hobby's scheduled runs."""
+    # Migrations first: this cron can fire before the daily scrape cron, and
+    # the VocaDB cache columns/tables may be new after a deploy.
+    from app.main import run_migrations
+
+    started = time.monotonic()
+    run_migrations()
+    budget_start = time.monotonic()
+    deadline = budget_start + VOCADB_CRON_BUDGET_SECONDS
+    profiles = refresh_stale_profiles(
+        deadline=budget_start + VOCADB_CRON_BUDGET_SECONDS * _VOCADB_PROFILE_SHARE
+    )
+    songs = backfill_song_data(deadline=deadline)
+    remaining_profiles = count_stale_profiles()
+    remaining_songs = count_stale_songs()
+    logger.info(
+        "cron_vocadb profiles=%s songs=%s remaining_profiles=%s "
+        "remaining_songs=%s elapsed=%.1fs",
+        profiles,
+        songs,
+        remaining_profiles,
+        remaining_songs,
+        time.monotonic() - started,
+    )
+    return {
+        "profiles_attempted": profiles,
+        "songs_attempted": songs,
+        "remaining_profiles": remaining_profiles,
+        "remaining_songs": remaining_songs,
+        "elapsed_seconds": round(time.monotonic() - started, 1),
+    }
 
 
 @router.get("/api/cron/bot-bsky")
