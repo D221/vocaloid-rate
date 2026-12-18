@@ -47,22 +47,31 @@
             {% set is_active = request.url.path == '/' %}
             <a
               href="/"
-              class="{% if is_active %}btn btn-gray pointer-events-none
-              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+              class="{% if is_active %}
+                btn btn-gray pointer-events-none cursor-default
+              {% else %}
+                btn btn-cyan
+              {% endif %} block px-4 py-2"
               >{{ _('Main Chart') }}</a
             >
             {% set is_active = request.url.path == '/recently_added' %}
             <a
               href="/recently_added"
-              class="{% if is_active %}btn btn-gray pointer-events-none
-              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+              class="{% if is_active %}
+                btn btn-gray pointer-events-none cursor-default
+              {% else %}
+                btn btn-cyan
+              {% endif %} block px-4 py-2"
               >{{ _('Recently Added') }}</a
             >
             {% set is_active = request.url.path == '/playlists' %}
             <a
               href="/playlists"
-              class="{% if is_active %}btn btn-gray pointer-events-none
-              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+              class="{% if is_active %}
+                btn btn-gray pointer-events-none cursor-default
+              {% else %}
+                btn btn-cyan
+              {% endif %} block px-4 py-2"
               >{{ _('Playlists') }}</a
             >
             {% if request.url.path.startswith('/playlist/') %}
@@ -85,15 +94,21 @@
               {% set is_active = request.url.path == '/rated_tracks' %}
               <a
                 href="/rated_tracks"
-                class="{% if is_active %}btn btn-gray pointer-events-none
-                cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+                class="{% if is_active %}
+                  btn btn-gray pointer-events-none cursor-default
+                {% else %}
+                  btn btn-cyan
+                {% endif %} block px-4 py-2"
                 >{{ _('Rated Tracks') }}</a
               >
               {% set is_active = request.url.path == '/recommendations' %}
               <a
                 href="/recommendations"
-                class="{% if is_active %}btn btn-gray pointer-events-none
-                cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+                class="{% if is_active %}
+                  btn btn-gray pointer-events-none cursor-default
+                {% else %}
+                  btn btn-cyan
+                {% endif %} block px-4 py-2"
                 >{{ _('Recommendations') }}</a
               >
             {% else %}
@@ -107,15 +122,21 @@
             {% set is_active = request.url.path == '/options' %}
             <a
               href="/options"
-              class="{% if is_active %}btn btn-gray pointer-events-none
-              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+              class="{% if is_active %}
+                btn btn-gray pointer-events-none cursor-default
+              {% else %}
+                btn btn-cyan
+              {% endif %} block px-4 py-2"
               >{{ _('Options') }}</a
             >
             {% set is_active = request.url.path == '/about' %}
             <a
               href="/about"
-              class="{% if is_active %}btn btn-gray pointer-events-none
-              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
+              class="{% if is_active %}
+                btn btn-gray pointer-events-none cursor-default
+              {% else %}
+                btn btn-cyan
+              {% endif %} block px-4 py-2"
               >{{ _('About') }}</a
             >
             <a
@@ -214,8 +235,11 @@
       {% set is_active = request.url.path == '/' %}
       <a
         href="/"
-        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
-        btn-cyan{% endif %} p-3"
+        class="{% if is_active %}
+          btn btn-gray pointer-events-none cursor-default
+        {% else %}
+          btn btn-cyan
+        {% endif %} p-3"
       >
         {{ _('Main Chart') }}
       </a>
@@ -223,8 +247,11 @@
       {% set is_active = request.url.path == '/recently_added' %}
       <a
         href="/recently_added"
-        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
-        btn-cyan{% endif %} p-3"
+        class="{% if is_active %}
+          btn btn-gray pointer-events-none cursor-default
+        {% else %}
+          btn btn-cyan
+        {% endif %} p-3"
       >
         {{ _('Recently Added') }}
       </a>
@@ -232,8 +259,11 @@
       {% set is_active = request.url.path == '/explore' %}
       <a
         href="/explore"
-        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
-        btn-cyan{% endif %} p-3"
+        class="{% if is_active %}
+          btn btn-gray pointer-events-none cursor-default
+        {% else %}
+          btn btn-cyan
+        {% endif %} p-3"
       >
         {{ _('Explore') }}
       </a>
@@ -266,8 +296,11 @@
         {% set is_active = request.url.path =='/rated_tracks' %}
         <a
           href="/rated_tracks"
-          class="{% if is_active %}btn btn-gray pointer-events-none
-          cursor-default{% else %}btn btn-cyan{% endif %} p-3"
+          class="{% if is_active %}
+            btn btn-gray pointer-events-none cursor-default
+          {% else %}
+            btn btn-cyan
+          {% endif %} p-3"
         >
           {{ _('Rated Tracks') }}
         </a>
@@ -275,8 +308,11 @@
         {% set is_active = request.url.path == '/recommendations' %}
         <a
           href="/recommendations"
-          class="{% if is_active %}btn btn-gray pointer-events-none
-          cursor-default{% else %}btn btn-cyan{% endif %} p-3"
+          class="{% if is_active %}
+            btn btn-gray pointer-events-none cursor-default
+          {% else %}
+            btn btn-cyan
+          {% endif %} p-3"
         >
           {{ _('Recommendations') }}
         </a>
@@ -289,16 +325,22 @@
       {% set is_active = request.url.path == '/options' %}
       <a
         href="/options"
-        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
-        btn-cyan{% endif %} p-3"
+        class="{% if is_active %}
+          btn btn-gray pointer-events-none cursor-default
+        {% else %}
+          btn btn-cyan
+        {% endif %} p-3"
       >
         {{ _('Options') }}
       </a>
       {% set is_active = request.url.path == '/about' %}
       <a
         href="/about"
-        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
-        btn-cyan{% endif %} p-3"
+        class="{% if is_active %}
+          btn btn-gray pointer-events-none cursor-default
+        {% else %}
+          btn btn-cyan
+        {% endif %} p-3"
       >
         {{ _('About') }}
       </a>
