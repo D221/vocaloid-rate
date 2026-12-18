@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
 
 from app import crud, models
 from app.auth import authenticate_user, get_current_user, get_optional_current_user
@@ -126,7 +127,12 @@ async def app_lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
     db = SessionLocal()
     try:
-        track_count = db.query(models.Track).count()
+        # Count rows without selecting columns: a deploy can land before pending
+        # migrations run via cron, and selecting new columns here would break
+        # startup and block that cron from ever reaching the migration step.
+        track_count = db.execute(
+            select(func.count()).select_from(models.Track)
+        ).scalar_one()
     finally:
         db.close()
 

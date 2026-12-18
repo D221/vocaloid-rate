@@ -7,13 +7,16 @@ from app import main
 
 @pytest.mark.anyio
 async def test_app_lifespan_skips_migrations_and_scrape_when_tracks_exist(monkeypatch):
-    class FakeQuery:
-        def count(self):
+    executed = []
+
+    class FakeResult:
+        def scalar_one(self):
             return 1
 
     class FakeSession:
-        def query(self, model):
-            return FakeQuery()
+        def execute(self, statement):
+            executed.append(str(statement))
+            return FakeResult()
 
         def close(self):
             pass
@@ -35,17 +38,21 @@ async def test_app_lifespan_skips_migrations_and_scrape_when_tracks_exist(monkey
         pass
 
     assert isinstance(called["resource"], Path)
+    # A count-only query keeps startup working while migrations are pending.
+    assert len(executed) == 1
+    assert "FROM tracks" in executed[0]
+    assert "vocadb" not in executed[0]
 
 
 @pytest.mark.anyio
 async def test_app_lifespan_runs_migrations_and_initial_scrape_when_empty(monkeypatch):
-    class FakeQuery:
-        def count(self):
+    class FakeResult:
+        def scalar_one(self):
             return 0
 
     class FakeSession:
-        def query(self, model):
-            return FakeQuery()
+        def execute(self, statement):
+            return FakeResult()
 
         def close(self):
             pass
