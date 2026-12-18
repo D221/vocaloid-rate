@@ -19,15 +19,21 @@
       <span class="text-gray-text">{{ _('Sort by') }}</span>
       <a
         href="/{{ type }}s"
-        class="{% if sort != 'tracks' %}border-cyan-text bg-cyan-hover
-        text-white{% else %}border-border text-cyan-text hover:border-cyan-text{% endif %} min-w-0 rounded border px-2 py-1"
+        class="{% if sort != 'tracks' %}
+          border-cyan-text bg-cyan-hover text-white
+        {% else %}
+          border-border text-cyan-text hover:border-cyan-text
+        {% endif %} min-w-0 rounded border px-2 py-1"
         {% if sort != 'tracks' %}aria-current="page"{% endif %}
         >{{ _('Name') }}</a
       >
       <a
         href="/{{ type }}s?sort=tracks"
-        class="{% if sort == 'tracks' %}border-cyan-text bg-cyan-hover
-        text-white{% else %}border-border text-cyan-text hover:border-cyan-text{% endif %} min-w-0 rounded border px-2 py-1"
+        class="{% if sort == 'tracks' %}
+          border-cyan-text bg-cyan-hover text-white
+        {% else %}
+          border-border text-cyan-text hover:border-cyan-text
+        {% endif %} min-w-0 rounded border px-2 py-1"
         {% if sort == 'tracks' %}aria-current="page"{% endif %}
         >{{ _('Track count') }}</a
       >
@@ -54,8 +60,7 @@
           {% if counts is defined %}
             {% set track_count = counts.get(entity.id, 0) %}
             <p class="shrink-0 text-xs whitespace-nowrap text-gray-text">
-              {{ track_count }}
-              {{ _('track') if track_count == 1 else _('tracks') }}
+              {{ track_count ~ ' ' ~ (_('track') if track_count == 1 else _('tracks')) }}
             </p>
           {% endif %}
         </a>
