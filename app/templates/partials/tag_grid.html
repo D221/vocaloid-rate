@@ -1,0 +1,17 @@
+<div
+  class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+>
+  {% for tag, count in tag_counts %}
+    <a
+      href="/tag/{{ tag | urlencode }}"
+      class="block rounded border border-border bg-card-bg p-3 text-center font-semibold text-cyan-text shadow-sm transition-colors hover:bg-cyan-hover hover:underline"
+    >
+      {{ tag }}
+      <span class="mt-1 block text-xs text-gray-text"
+        >{{ count }} {{ _('track') if count == 1 else _('tracks') }}</span
+      >
+    </a>
+  {% else %}
+    <p class="text-gray-text">{{ _('No tags yet.') }}</p>
+  {% endfor %}
+</div>

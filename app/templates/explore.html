@@ -10,34 +10,35 @@
     <h1 class="text-3xl font-bold text-header">{{ _('Explore') }}</h1>
 
     <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-      <a
-        href="/playlists"
-        class="flex cursor-pointer items-center justify-center rounded border border-sky-text p-2 text-center font-bold text-sky-text shadow-md transition-colors duration-200 ease-in-out hover:bg-sky-hover"
-      >
+      <a href="/playlists" class="btn btn-sky flex p-2 text-center">
         <h2 class="text-xl font-bold text-cyan-text">{{ _('Playlists') }}</h2>
       </a>
-      <a
-        href="/producers"
-        class="flex cursor-pointer items-center justify-center rounded border border-sky-text p-2 text-center font-bold text-sky-text shadow-md transition-colors duration-200 ease-in-out hover:bg-sky-hover"
-      >
+      <a href="/producers" class="btn btn-sky flex p-2 text-center">
         <h2 class="text-xl font-bold text-cyan-text">{{ _('Producers') }}</h2>
       </a>
-      <a
-        href="/voicebanks"
-        class="flex cursor-pointer items-center justify-center rounded border border-sky-text p-2 text-center font-bold text-sky-text shadow-md transition-colors duration-200 ease-in-out hover:bg-sky-hover"
-      >
+      <a href="/voicebanks" class="btn btn-sky flex p-2 text-center">
         <h2 class="text-xl font-bold text-cyan-text">{{ _('Voicebanks') }}</h2>
       </a>
+      <a href="/tags" class="btn btn-sky flex p-2 text-center">
+        <h2 class="text-xl font-bold text-cyan-text">{{ _('Tags') }}</h2>
+      </a>
       {% if not is_local_env %}
-        <a
-          href="/profiles"
-          class="flex cursor-pointer items-center justify-center rounded border border-sky-text p-2 text-center font-bold text-sky-text shadow-md transition-colors duration-200 ease-in-out hover:bg-sky-hover"
-        >
+        <a href="/profiles" class="btn btn-sky flex p-2 text-center">
           <h2 class="text-xl font-bold text-cyan-text">
             {{ _('Public Profiles') }}
           </h2>
         </a>
       {% endif %}
     </div>
+
+    {% if tag_counts %}
+      <div class="mt-12">
+        <h2 class="mb-4 text-2xl font-bold text-header">{{ _('Tags') }}</h2>
+        <p class="mb-4 text-gray-text">
+          {{ _('Browse tracks by their VocaDB tag. Tags appear once a track has VocaDB data cached.') }}
+        </p>
+        {% include "partials/tag_grid.html" %}
+      </div>
+    {% endif %}
   </div>
 {% endblock %}

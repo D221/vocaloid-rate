@@ -69,6 +69,45 @@
               {% endfor %}
             </div>
           {% endif %}
+          {% if profile.relations %}
+            <p
+              class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-text"
+            >
+              {% for relation in profile.relations %}
+                <span
+                  >{{ relation.type }}:
+                  <a
+                    href="{{ relation.url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-cyan-text hover:underline"
+                    >{{ relation.name }}</a
+                  ></span
+                >
+              {% endfor %}
+            </p>
+          {% endif %}
+          {% if profile.albums %}
+            <div class="mt-2 text-xs text-gray-text">
+              <span class="font-semibold">{{ _('Discography') }}</span>
+              <ul class="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                {% for album in profile.albums %}
+                  <li>
+                    <a
+                      href="{{ album.url }}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-cyan-text hover:underline"
+                      >{{ album.name }}</a
+                    >
+                    {% if album.year %}<span
+                      >({{ album.year }})</span
+                    >{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
           <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
             {% for link in profile.links %}
               <a
@@ -93,81 +132,7 @@
 
     <div class="mt-6 grid grid-cols-1 gap-4">
       {% for track in tracks %}
-        <div
-          class="flex items-center justify-between gap-4 rounded border border-border bg-card-bg p-4 shadow-md"
-        >
-          <div class="flex min-w-0 items-center gap-4">
-            <a
-              href="{{ track.link }}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {% if track.image_url %}
-                <img
-                  src="{{ track.image_url }}"
-                  alt="{{ track.title }}"
-                  class="h-16 w-16 rounded object-cover"
-                  loading="lazy"
-                  decoding="async"
-                />
-              {% else %}
-                <span
-                  class="flex h-16 w-16 items-center justify-center rounded bg-border text-sm font-bold text-gray-text"
-                  aria-hidden="true"
-                >
-                  {{ track.title[:1] }}
-                </span>
-              {% endif %}
-            </a>
-            <div class="flex min-w-0 flex-col">
-              <div class="flex items-center gap-2">
-                {% if track.rank %}
-                  <span
-                    class="rounded border border-cyan-text bg-cyan-hover px-1.5 py-0.5 text-xs font-bold text-white"
-                    title="{{ _('Rank') }}"
-                  >
-                    #{{ track.rank }}
-                  </span>
-                {% endif %}
-                <a
-                  href="{{ track.link }}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="truncate font-bold text-cyan-text hover:underline"
-                >
-                  {{ track.title }}
-                </a>
-              </div>
-
-              {% if track.title_jp and track.title_jp != track.title %}
-                <span class="truncate text-xs text-gray-text italic"
-                  >{{ track.title_jp }}</span
-                >
-              {% endif %}
-
-              <span class="mt-1 text-xs text-gray-text">
-                {% if type == 'producer' %}
-                  {{ _('Voicebank:') }}
-                  <a
-                    href="/voicebank/{{ track.voicebank | urlencode }}"
-                    class="text-cyan-text hover:underline"
-                    >{{ track.voicebank }}</a
-                  >
-                {% else %}
-                  {{ _('Producer:') }}
-                  <a
-                    href="/producer/{{ track.producer | urlencode }}"
-                    class="text-cyan-text hover:underline"
-                    >{{ track.producer }}</a
-                  >
-                {% endif %}
-              </span>
-            </div>
-          </div>
-          <span class="text-xs whitespace-nowrap text-gray-text"
-            >{{ track.published_date | time_ago }}</span
-          >
-        </div>
+        {% include "partials/track_card.html" %}
       {% else %}
         <p class="text-gray-text">
           {{ _('No tracks found for this %(type)s.') % {'type': type} }}

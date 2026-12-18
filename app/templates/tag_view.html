@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - {{ _('Vocaloid Rate') }}{% endblock %}
+
+{% block meta_description %}{{ meta_description }}{% endblock %}
+
+{% block content %}
+  {% include "partials/header.html" %}
+
+  <div class="mx-auto my-8 max-w-4xl p-4">
+    <h1 class="text-3xl font-bold text-header">{{ title }}</h1>
+    <p class="mt-1 text-gray-text">{{ count_text }}</p>
+
+    <div class="mt-6 grid grid-cols-1 gap-4">
+      {% for track in tracks %}
+        {% include "partials/track_card.html" %}
+      {% else %}
+        <p class="text-gray-text">
+          {{ _('No tracks found tagged “%(tag)s”.') % {'tag': tag_name} }}
+        </p>
+      {% endfor %}
+    </div>
+
+    {% if pagination.total_pages > 1 %}
+      {% set pagination_spacing_class = "mt-8" %}
+      {% include "partials/pagination_controls.html" %}
+    {% endif %}
+
+    <script src="{{ url_for('static', path='js/main.min.js') }}"></script>
+  </div>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - {{ _('Vocaloid Rate') }}{% endblock %}
+
+{% block meta_description %}{{ meta_description }}{% endblock %}
+
+{% block og_title %}{{ title }} - {{ _('Vocaloid Rate') }}{% endblock %}
+
+{% block og_description %}{{ meta_description }}{% endblock %}
+
+{% block content %}
+  {% include "partials/header.html" %}
+
+  <div class="mx-auto my-8 p-4">
+    <h1 class="text-2xl font-bold break-words text-header">
+      {{ track.title }}
+    </h1>
+    {% if track.title_jp and track.title_jp != track.title %}
+      <p class="text-sm text-gray-text italic">{{ track.title_jp }}</p>
+    {% endif %}
+    <p class="mt-1 flex flex-wrap gap-x-2 text-sm text-gray-text">
+      <a
+        href="/producer/{{ track.producer | urlencode }}"
+        class="text-cyan-text hover:underline"
+        >{{ track.producer }}</a
+      >
+      <span>·</span>
+      <a
+        href="/voicebank/{{ track.voicebank | urlencode }}"
+        class="text-cyan-text hover:underline"
+        >{{ track.voicebank }}</a
+      >
+      <span>·</span>
+      <span>{{ track.published_date | time_ago }}</span>
+    </p>
+
+    <div
+      class="mt-4 overflow-x-visible rounded border border-border bg-card-bg shadow-md md:overflow-x-auto"
+    >
+      <table class="w-full border-collapse max-md:table-fixed">
+        <tbody id="tracks-table-body" class="bg-background">
+          {% include "partials/tracks_table_body.html" %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if song %}
+      <section
+        class="mt-6 rounded border border-border bg-card-bg p-4 shadow-md"
+      >
+        {% if song.song_type %}
+          <p class="text-xs text-gray-text">
+            {{ _('VocaDB song type:') }} {{ song.song_type }}
+          </p>
+        {% endif %}
+        {% if song.tags %}
+          <div class="mt-2 flex flex-wrap gap-1">
+            {% for tag in song.tags %}
+              <a
+                href="/tag/{{ tag | urlencode }}"
+                class="rounded border border-border px-1.5 py-0.5 text-xs text-cyan-text hover:bg-cyan-hover hover:underline"
+                >{{ tag }}</a
+              >
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if song.albums %}
+          <p class="mt-2 flex flex-wrap gap-x-3 text-xs text-gray-text">
+            <span class="font-semibold">{{ _('Albums') }}</span>
+            {% for album in song.albums %}
+              <a
+                href="{{ album.url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-cyan-text hover:underline"
+                >{{ album.name }}</a
+              >
+            {% endfor %}
+          </p>
+        {% endif %}
+        <div class="mt-2 flex flex-wrap gap-x-3 text-xs">
+          {% if song.original_pv %}
+            <a
+              href="{{ song.original_pv.url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rounded border border-border px-2 py-1 text-cyan-text hover:border-cyan-text"
+              >{{ _('Original PV') }} ({{ song.original_pv.service }})</a
+            >
+          {% endif %}
+          <a
+            href="{{ song.url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded border border-border px-2 py-1 text-cyan-text hover:border-cyan-text"
+            >{{ _('View on VocaDB') }}</a
+          >
+        </div>
+      </section>
+    {% endif %}
+
+    {% for group in related %}
+      <section class="mt-6">
+        <h2 class="text-lg font-bold text-header">
+          {% if group.key == 'artist' %}
+            {{ _('More by this artist') }}
+          {% elif group.key == 'like' %}
+            {{ _('Similar songs') }}
+          {% else %}
+            {{ _('Songs with the same tags') }}
+          {% endif %}
+        </h2>
+        <ul class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {% for related_song in group.songs %}
+            {% set local_id = local_track_ids.get(related_song.song_id) %}
+            <li class="min-w-0 rounded border border-border p-2 text-sm">
+              <a
+                href="{{ '/track/' ~ local_id if local_id else related_song.url }}"
+                {% if not local_id %}
+                  target="_blank" rel="noopener noreferrer"
+                {% endif %}
+                class="font-semibold break-words text-cyan-text hover:underline"
+                >{{ related_song.name }}</a
+              >
+              <span class="mt-1 block text-xs text-gray-text"
+                >{{ related_song.artist_string }}</span
+              >
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  </div>
+
+  <script src="{{ url_for('static', path='js/main.min.js') }}"></script>
+{% endblock %}

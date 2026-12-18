@@ -55,7 +55,7 @@
           <button
             data-rank-history-button
             data-track-id="{{ track.id }}"
-            class="mt-1 flex cursor-pointer items-center justify-center rounded border border-gray-text p-1 text-gray-text ease-in-out hover:bg-gray-hover hover:transition-colors hover:duration-200"
+            class="btn btn-gray mt-1 flex p-1 shadow-none"
             title="{{ _('View rank history chart') }}"
             aria-label="{{ _('View rank history chart') }}"
           >
@@ -72,13 +72,11 @@
     >
       <!-- ACTIONS + TITLE GROUP -->
       <div
-        class="slim-actions-container flex w-full flex-col items-center gap-2 xl:flex-row xl:items-start xl:justify-between"
+        class="slim-actions-container flex w-full flex-wrap items-start justify-center gap-2 md:justify-between"
       >
-        <div class="min-w-0 text-center xl:flex-1 xl:text-left">
+        <div class="min-w-48 flex-1 basis-48 text-center md:text-left">
           <a
-            href="{{ track.link }}"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/track/{{ track.id }}"
             class="font-semibold hover:text-sky-text hover:underline"
             title="{% if locale == 'ja' and track.title_jp %}
               {{ track.title_jp }}
@@ -104,12 +102,10 @@
           </a>
         </div>
 
-        <div
-          class="mt-2 flex w-full flex-wrap justify-center gap-2 xl:mt-0 xl:w-auto xl:justify-end"
-        >
+        <div class="flex flex-wrap justify-center gap-2">
           <button
             data-play-button
-            class="cursor-pointer rounded border border-gray-text px-2 py-1 text-gray-text ease-in-out hover:bg-gray-hover hover:transition-colors hover:duration-200"
+            class="btn btn-gray px-2 py-1 shadow-none"
             data-track-id="{{ track.id }}"
             title="{{ _('Play this track') }}"
             aria-label="{{ _('Play this track') }}"
@@ -120,14 +116,15 @@
             data-embed-button
             title="{{ _('Toggle video player') }}"
             aria-label="{{ _('Toggle video player') }}"
-            class="cursor-pointer rounded border border-cyan-text px-2 py-1 text-cyan-text ease-in-out hover:bg-cyan-hover hover:transition-colors hover:duration-200"
+            class="btn btn-cyan px-2 py-1 shadow-none"
             data-youtube-url="{{ track.link }}"
           >
             {{ icon('tv', size="h-4 w-4") }}
           </button>
           <button
             data-vocadb-track-button
-            class="cursor-pointer rounded border border-purple-text px-2 py-1 font-semibold text-purple-text ease-in-out hover:bg-purple-hover hover:transition-colors hover:duration-200"
+            class="btn btn-purple px-2 py-1 font-semibold shadow-none"
+            data-track-id="{{ track.id }}"
             data-title-en="{{ track.title }}"
             data-producer="{{ track.producer.split(',')[0].strip() }}"
             {% if track.title_jp %}
@@ -138,7 +135,7 @@
           </button>
           <button
             data-lyrics-button
-            class="cursor-pointer rounded border border-green-text px-2 py-1 font-semibold text-green-text ease-in-out hover:bg-green-hover hover:transition-colors hover:duration-200"
+            class="btn btn-green px-2 py-1 font-semibold shadow-none"
             data-title-en="{{ track.title }}"
             data-producer="{{ track.producer.split(',')[0].strip() }}"
             {% if track.title_jp %}
@@ -152,10 +149,10 @@
               data-add-to-playlist-button
               data-track-id="{{ track.id }}"
               class="{% if track.is_in_playlist %}
-                border-cyan-text text-cyan-text hover:bg-cyan-hover
+                btn btn-cyan
               {% else %}
-                border-gray-text text-gray-text hover:bg-gray-hover
-              {% endif %} cursor-pointer rounded border px-2 py-1 shadow-md ease-in-out hover:transition-colors hover:duration-200"
+                btn btn-gray
+              {% endif %} px-2 py-1"
               title="{{ _('Manage playlists') }}"
               aria-label="{{ _('Manage playlists') }}"
             >
@@ -206,9 +203,9 @@
       class="block border-b border-border p-3 text-left break-words last:border-b-0 md:table-cell md:border md:px-3 md:py-2 md:text-left"
     >
       <!-- Use a single flex container to control the layout -->
-      <div class="flex flex-col">
+      <div class="flex flex-wrap items-start justify-between gap-2">
         <!-- Part 1: All text content -->
-        <div>
+        <div class="min-w-48 flex-1 basis-48">
           {% if locale == 'ja' and track.producer_jp %}
             {% for producer in track.producer_jp.split(',') %}
               <a
@@ -221,7 +218,7 @@
                 {{ producer.strip() | truncate(35, True, '...') }}</a
               >{% if not loop.last %},{% endif %}
             {% endfor %}
-            <br /><span class="slim-hideable-secondary text-sm text-gray-text"
+            <br /><span class="slim-hideable-secondary flex flex-wrap gap-2"
               >({{ track.producer | truncate(30, True, '...') }})</span
             >
           {% else %}
@@ -250,7 +247,7 @@
         >
           <button
             data-vocadb-artist-button
-            class="cursor-pointer rounded border border-purple-text px-2 py-1 font-semibold text-purple-text ease-in-out hover:bg-purple-hover hover:transition-colors hover:duration-200"
+            class="btn btn-purple px-2 py-1 font-semibold shadow-none"
             data-producer="{{ track.producer.split(',')[0].strip() }}"
             title="{{ _('Search producer on VocaDB') }}"
           >
@@ -263,7 +260,11 @@
     <!-- Voicebank -->
     <td
       data-label="{{ _('Voicebank') }}"
-      class="{% if track.voicebank %}block{% else %}hidden md:table-cell{% endif %} border-b border-border p-3 text-left break-words last:border-b-0 md:border md:px-3 md:py-2 md:text-left"
+      class="{% if track.voicebank %}
+        block md:table-cell
+      {% else %}
+        hidden md:table-cell
+      {% endif %} border-b border-border p-3 text-left break-words last:border-b-0 md:border md:px-3 md:py-2 md:text-left"
     >
       {% if locale == 'ja' and track.voicebank_jp %}
         {% for voicebank in track.voicebank_jp.split(',') %}
@@ -325,43 +326,18 @@
           data-rating-form
           action="/rate/{{ track.id }}"
           method="post"
-          class="flex items-center justify-center gap-2.5 2xl:justify-between"
+          class="flex items-center justify-center"
         >
-          <div
+          <span
             data-star-rating
-            class="relative hidden cursor-pointer text-lg leading-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cyan-text/70 xl:text-xl 2xl:inline-block 2xl:text-2xl"
+            class="hidden"
             data-rating="{{ current_rating }}"
-            style="--rating-width: {{ (current_rating / 10.0) * 100 }}%;"
-          >
-            <div class="text-gray-400 select-none">★★★★★★★★★★</div>
-            <div
-              class="pointer-events-none absolute top-0 left-0 overflow-hidden text-amber-text select-none"
-              style="width: var(--rating-width, 0%);"
-            >
-              ★★★★★★★★★★
-            </div>
-            {% for i in range(1, 11) %}
-              <input
-                class="sr-only"
-                type="radio"
-                name="rating"
-                value="{{ i }}"
-                id="star-{{ track.id }}-{{ i }}"
-                aria-label="{{ _('Rate') }} {{ i }}"
-                {% if current_rating==i %}
-                  checked
-                {% endif %}
-              />
-            {% endfor %}
-          </div>
+          ></span>
           <button
             type="button"
             data-open-rating-modal
-            class="{% if has_note %}
-              border-cyan-text text-cyan-text hover:bg-cyan-hover
-            {% else %}
-              border-amber-text text-amber-text hover:bg-amber-hover
-            {% endif %} cursor-pointer rounded border px-2 py-1 font-bold shadow-md ease-in-out hover:transition-colors hover:duration-200 2xl:hidden"
+            aria-label="{{ _('Rate') }} {{ track.title }}"
+            class="{% if has_note %}btn btn-cyan{% else %}btn btn-amber{% endif %} px-2 py-1"
           >
             {% if current_rating > 0 %}
               ★ {{ current_rating|int }}
@@ -369,34 +345,6 @@
               ☆ {{ _('Rate') }}
             {% endif %}
           </button>
-
-          <div class="hidden items-center gap-2 2xl:flex 2xl:flex-nowrap">
-            <button
-              type="button"
-              data-notes-toggle
-              class="{% if has_note %}
-                border-cyan-text text-cyan-text hover:bg-green-hover
-              {% else %}
-                text-gray-text hover:bg-gray-hover
-              {% endif %} cursor-pointer rounded border px-2 py-1 text-xs font-bold shadow-md ease-in-out hover:transition-colors hover:duration-200 xl:text-sm"
-            >
-              <span class="2xl:hidden">{{ _('Note') }}</span>
-              <span class="hidden 2xl:inline"
-                >{{ _('Edit Note') if has_note else _('Add Note') }}</span
-              >
-            </button>
-            {% if track.ratings %}
-              <button
-                data-clear-rating
-                title="{{ _('Clear my rating for this track') }}"
-                type="button"
-                data-delete-endpoint="/rate/{{ track.id }}/delete"
-                class="cursor-pointer rounded border border-red-text p-1 font-bold text-red-text shadow-md ease-in-out hover:bg-red-hover hover:transition-colors hover:duration-200"
-              >
-                {{ icon('xmark', size="h-6 w-6") }}
-              </button>
-            {% endif %}
-          </div>
         </form>
       </td>
     {% endif %}

@@ -1,0 +1,105 @@
+<div
+  class="flex items-center justify-between gap-4 rounded border border-border bg-card-bg p-4 shadow-md"
+>
+  <div class="flex min-w-0 items-center gap-4">
+    <a href="{{ track.link }}" target="_blank" rel="noopener noreferrer">
+      {% if track.image_url %}
+        <img
+          src="{{ track.image_url }}"
+          alt="{{ track.title }}"
+          class="h-16 w-16 rounded object-cover"
+          loading="lazy"
+          decoding="async"
+        />
+      {% else %}
+        <span
+          class="flex h-16 w-16 items-center justify-center rounded bg-border text-sm font-bold text-gray-text"
+          aria-hidden="true"
+        >
+          {{ track.title[:1] }}
+        </span>
+      {% endif %}
+    </a>
+    <div class="flex min-w-0 flex-col">
+      <div class="flex items-center gap-2">
+        {% if track.rank %}
+          <span
+            class="rounded border border-cyan-text bg-cyan-hover px-1.5 py-0.5 text-xs font-bold text-white"
+            title="{{ _('Rank') }}"
+          >
+            #{{ track.rank }}
+          </span>
+        {% endif %}
+        <a
+          href="/track/{{ track.id }}"
+          class="truncate font-bold text-cyan-text hover:underline"
+        >
+          {{ track.title }}
+        </a>
+      </div>
+
+      {% if track.title_jp and track.title_jp != track.title %}
+        <span class="truncate text-xs text-gray-text italic"
+          >{{ track.title_jp }}</span
+        >
+      {% endif %}
+
+      <span class="mt-1 text-xs text-gray-text">
+        {% if type is defined and type == 'producer' %}
+          {{ _('Voicebank:') }}
+          <a
+            href="/voicebank/{{ track.voicebank | urlencode }}"
+            class="text-cyan-text hover:underline"
+            >{{ track.voicebank }}</a
+          >
+        {% else %}
+          {{ _('Producer:') }}
+          <a
+            href="/producer/{{ track.producer | urlencode }}"
+            class="text-cyan-text hover:underline"
+            >{{ track.producer }}</a
+          >
+        {% endif %}
+      </span>
+      {% set song = track.vocadb_info %}
+      {% if song %}
+        {% if song.albums or song.original_pv %}
+          <span class="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-text">
+            {% for album in song.albums %}
+              <a
+                href="{{ album.url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-cyan-text hover:underline"
+                >{{ album.name }}</a
+              >
+            {% endfor %}
+            {% if song.original_pv %}
+              <a
+                href="{{ song.original_pv.url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-cyan-text hover:underline"
+                >{{ _('Original PV') }}</a
+              >
+            {% endif %}
+          </span>
+        {% endif %}
+        {% if song.tags %}
+          <span class="mt-1 flex flex-wrap gap-1">
+            {% for tag in song.tags %}
+              <a
+                href="/tag/{{ tag | urlencode }}"
+                class="rounded border border-border px-1.5 py-0.5 text-xs text-cyan-text hover:bg-cyan-hover hover:underline"
+                >{{ tag }}</a
+              >
+            {% endfor %}
+          </span>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <span class="text-xs whitespace-nowrap text-gray-text"
+    >{{ track.published_date | time_ago }}</span
+  >
+</div>
