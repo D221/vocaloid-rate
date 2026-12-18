@@ -141,8 +141,7 @@ def time_ago_filter(date: datetime | None) -> str:
         return "Today"
     if days < 30:
         return f"{days} day{'s' if days != 1 else ''} ago"
-    months = days // 30
-    if months < 12:
-        return f"{months} month{'s' if months != 1 else ''} ago"
+    if days < 365:
+        return f"{days // 30} month{'s' if days // 30 != 1 else ''} ago"
     years = days // 365
     return f"{years} year{'s' if years != 1 else ''} ago"
