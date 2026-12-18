@@ -47,34 +47,22 @@
             {% set is_active = request.url.path == '/' %}
             <a
               href="/"
-              class="{% if is_active %}
-                border-gray-text text-gray-text cursor-default
-                pointer-events-none
-              {% else %}
-                border-cyan-text text-cyan-text
-              {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+              class="{% if is_active %}btn btn-gray pointer-events-none
+              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
               >{{ _('Main Chart') }}</a
             >
             {% set is_active = request.url.path == '/recently_added' %}
             <a
               href="/recently_added"
-              class="{% if is_active %}
-                border-gray-text text-gray-text cursor-default
-                pointer-events-none
-              {% else %}
-                border-cyan-text text-cyan-text
-              {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+              class="{% if is_active %}btn btn-gray pointer-events-none
+              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
               >{{ _('Recently Added') }}</a
             >
             {% set is_active = request.url.path == '/playlists' %}
             <a
               href="/playlists"
-              class="{% if is_active %}
-                border-gray-text text-gray-text cursor-default
-                pointer-events-none
-              {% else %}
-                border-cyan-text text-cyan-text
-              {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+              class="{% if is_active %}btn btn-gray pointer-events-none
+              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
               >{{ _('Playlists') }}</a
             >
             {% if request.url.path.startswith('/playlist/') %}
@@ -82,13 +70,13 @@
               {% if request.url.path.startswith('/playlist/edit/') %}
                 <a
                   href="/playlist/{{ playlist_id }}"
-                  class="block rounded border border-amber-text px-4 py-2 font-bold text-amber-text shadow-md"
+                  class="btn btn-amber block px-4 py-2"
                   >{{ _('View Playlist') }}</a
                 >
               {% elif current_user and playlist and playlist.user_id == current_user.id %}
                 <a
                   href="/playlist/edit/{{ playlist_id }}"
-                  class="block rounded border border-amber-text px-4 py-2 font-bold text-amber-text shadow-md"
+                  class="btn btn-amber block px-4 py-2"
                   >{{ _('Edit Details') }}</a
                 >
               {% endif %}
@@ -97,62 +85,42 @@
               {% set is_active = request.url.path == '/rated_tracks' %}
               <a
                 href="/rated_tracks"
-                class="{% if is_active %}
-                  border-gray-text text-gray-text cursor-default
-                  pointer-events-none
-                {% else %}
-                  border-cyan-text text-cyan-text
-                {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+                class="{% if is_active %}btn btn-gray pointer-events-none
+                cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
                 >{{ _('Rated Tracks') }}</a
               >
               {% set is_active = request.url.path == '/recommendations' %}
               <a
                 href="/recommendations"
-                class="{% if is_active %}
-                  border-gray-text text-gray-text cursor-default
-                  pointer-events-none
-                {% else %}
-                  border-cyan-text text-cyan-text
-                {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+                class="{% if is_active %}btn btn-gray pointer-events-none
+                cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
                 >{{ _('Recommendations') }}</a
               >
             {% else %}
-              <a
-                href="/login"
-                class="block rounded border border-amber-text px-4 py-2 font-bold text-amber-text shadow-md"
+              <a href="/login" class="btn btn-amber block px-4 py-2"
                 >{{ _('Login') }}</a
               >
-              <a
-                href="/register"
-                class="block rounded border border-amber-text px-4 py-2 font-bold text-amber-text shadow-md"
+              <a href="/register" class="btn btn-amber block px-4 py-2"
                 >{{ _('Register') }}</a
               >
             {% endif %}
             {% set is_active = request.url.path == '/options' %}
             <a
               href="/options"
-              class="{% if is_active %}
-                border-gray-text text-gray-text cursor-default
-                pointer-events-none
-              {% else %}
-                border-cyan-text text-cyan-text
-              {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+              class="{% if is_active %}btn btn-gray pointer-events-none
+              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
               >{{ _('Options') }}</a
             >
             {% set is_active = request.url.path == '/about' %}
             <a
               href="/about"
-              class="{% if is_active %}
-                border-gray-text text-gray-text cursor-default
-                pointer-events-none
-              {% else %}
-                border-cyan-text text-cyan-text
-              {% endif %} block rounded border px-4 py-2 font-bold shadow-md"
+              class="{% if is_active %}btn btn-gray pointer-events-none
+              cursor-default{% else %}btn btn-cyan{% endif %} block px-4 py-2"
               >{{ _('About') }}</a
             >
             <a
               href="{% if locale == 'ja' %}?lang=en{% else %}?lang=ja{% endif %}"
-              class="block rounded border border-gray-text px-4 py-2 text-center font-bold text-gray-text shadow-md"
+              class="btn btn-gray block px-4 py-2 text-center"
               title="Switch Language"
             >
               <span
@@ -246,12 +214,8 @@
       {% set is_active = request.url.path == '/' %}
       <a
         href="/"
-        class="{% if is_active %}
-          border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-          pointer-events-none
-        {% else %}
-          border-cyan-text text-cyan-text
-        {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
+        btn-cyan{% endif %} p-3"
       >
         {{ _('Main Chart') }}
       </a>
@@ -259,12 +223,8 @@
       {% set is_active = request.url.path == '/recently_added' %}
       <a
         href="/recently_added"
-        class="{% if is_active %}
-          border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-          pointer-events-none
-        {% else %}
-          border-cyan-text text-cyan-text
-        {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
+        btn-cyan{% endif %} p-3"
       >
         {{ _('Recently Added') }}
       </a>
@@ -272,12 +232,8 @@
       {% set is_active = request.url.path == '/explore' %}
       <a
         href="/explore"
-        class="{% if is_active %}
-          border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-          pointer-events-none
-        {% else %}
-          border-cyan-text text-cyan-text
-        {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
+        btn-cyan{% endif %} p-3"
       >
         {{ _('Explore') }}
       </a>
@@ -289,10 +245,7 @@
 
         {# CASE 1: We are on the EDIT page, so show a "View" button #}
         {% if request.url.path.startswith('/playlist/edit/') %}
-          <a
-            href="/playlist/{{ playlist_id }}"
-            class="cursor-pointer rounded border border-amber-text p-3 font-bold text-amber-text shadow-md ease-in-out hover:bg-cyan-hover hover:transition-colors hover:duration-200"
-          >
+          <a href="/playlist/{{ playlist_id }}" class="btn btn-amber p-3">
             {{ _('View Playlist') }}
           </a>
 
@@ -301,7 +254,7 @@
           <a
             href="/playlist/edit/{{ playlist_id }}"
             id="toggle-edit-playlist"
-            class="cursor-pointer rounded border border-amber-text p-3 font-bold text-amber-text shadow-md ease-in-out hover:bg-amber-hover hover:transition-colors hover:duration-200"
+            class="btn btn-amber p-3"
           >
             {{ _('Edit Details') }}
           </a>
@@ -313,12 +266,8 @@
         {% set is_active = request.url.path =='/rated_tracks' %}
         <a
           href="/rated_tracks"
-          class="{% if is_active %}
-            border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-            pointer-events-none
-          {% else %}
-            border-cyan-text text-cyan-text
-          {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+          class="{% if is_active %}btn btn-gray pointer-events-none
+          cursor-default{% else %}btn btn-cyan{% endif %} p-3"
         >
           {{ _('Rated Tracks') }}
         </a>
@@ -326,52 +275,30 @@
         {% set is_active = request.url.path == '/recommendations' %}
         <a
           href="/recommendations"
-          class="{% if is_active %}
-            border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-            pointer-events-none
-          {% else %}
-            border-cyan-text text-cyan-text
-          {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+          class="{% if is_active %}btn btn-gray pointer-events-none
+          cursor-default{% else %}btn btn-cyan{% endif %} p-3"
         >
           {{ _('Recommendations') }}
         </a>
       {% else %}
-        <a
-          href="/login"
-          class="cursor-pointer rounded border border-amber-text p-3 font-bold text-amber-text shadow-md ease-in-out hover:bg-amber-hover hover:transition-colors hover:duration-200"
-        >
-          {{ _('Login') }}
-        </a>
-        <a
-          href="/register"
-          class="cursor-pointer rounded border border-amber-text p-3 font-bold text-amber-text shadow-md ease-in-out hover:bg-amber-hover hover:transition-colors hover:duration-200"
-        >
-          {{ _('Register') }}
-        </a>
+        <a href="/login" class="btn btn-amber p-3"> {{ _('Login') }} </a>
+        <a href="/register" class="btn btn-amber p-3"> {{ _('Register') }} </a>
       {% endif %}
 
       {# Show "Options" if we are NOT on the rated tracks page #}
       {% set is_active = request.url.path == '/options' %}
       <a
         href="/options"
-        class="{% if is_active %}
-          border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-          pointer-events-none
-        {% else %}
-          border-cyan-text text-cyan-text
-        {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
+        btn-cyan{% endif %} p-3"
       >
         {{ _('Options') }}
       </a>
       {% set is_active = request.url.path == '/about' %}
       <a
         href="/about"
-        class="{% if is_active %}
-          border-gray-text text-gray-text hover:bg-gray-hover cursor-default
-          pointer-events-none
-        {% else %}
-          border-cyan-text text-cyan-text
-        {% endif %} rounded border p-3 font-bold shadow-md transition-colors duration-200 ease-in-out"
+        class="{% if is_active %}btn btn-gray pointer-events-none cursor-default{% else %}btn
+        btn-cyan{% endif %} p-3"
       >
         {{ _('About') }}
       </a>
@@ -379,7 +306,7 @@
       <!-- Language Switcher -->
       <button
         id="language-switcher"
-        class="inline-flex cursor-pointer rounded border border-gray-text p-3 font-bold text-gray-text shadow-md ease-in-out hover:bg-gray-hover hover:transition-colors hover:duration-200"
+        class="btn btn-gray p-3"
         title="Switch Language"
       >
         <span>{% if locale == 'ja' %}English{% else %}日本語{% endif %}</span>

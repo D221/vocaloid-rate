@@ -49,10 +49,10 @@ document.addEventListener("DOMContentLoaded", () => {
           <span class="mt-2 inline-flex rounded border border-border px-2 py-0.5 text-xs font-semibold text-gray-text">${visibilityLabel}</span>
         </div>
         <div class="flex shrink-0 gap-2">
-          <a href="/playlist/${playlist.id}" class="cursor-pointer rounded border border-gray-text p-2 font-bold text-gray-text shadow-md ease-in-out hover:bg-gray-hover hover:transition-colors hover:duration-200" title="${window._("View")}">${window._("View")}</a>
-          <a href="/playlist/edit/${playlist.id}" class="cursor-pointer rounded border border-amber-text p-2 font-bold text-amber-text shadow-md ease-in-out hover:bg-amber-hover hover:transition-colors hover:duration-200" title="${window._("Edit")}">${window._("Edit")}</a>
-          <button data-export-single-playlist="${playlist.id}" class="cursor-pointer rounded border border-sky-text p-2 font-bold text-sky-text shadow-md ease-in-out hover:bg-sky-hover hover:transition-colors hover:duration-200" title="${window._("Export")}">${window._("Export")}</button>
-          <button data-delete-playlist="${playlist.id}" data-playlist-name="${safeName}" class="cursor-pointer rounded border border-red-text p-2 font-bold text-red-text shadow-md ease-in-out hover:bg-red-hover hover:transition-colors hover:duration-200" title="${window._("Delete")}">${window._("Delete")}</button>
+          <a href="/playlist/${playlist.id}" class="btn btn-gray p-2" title="${window._("View")}">${window._("View")}</a>
+          <a href="/playlist/edit/${playlist.id}" class="btn btn-amber p-2" title="${window._("Edit")}">${window._("Edit")}</a>
+          <button data-export-single-playlist="${playlist.id}" class="btn btn-sky p-2" title="${window._("Export")}">${window._("Export")}</button>
+          <button data-delete-playlist="${playlist.id}" data-playlist-name="${safeName}" class="btn btn-red p-2" title="${window._("Delete")}">${window._("Delete")}</button>
         </div>
       </div>`;
   };

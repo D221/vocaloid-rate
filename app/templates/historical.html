@@ -99,7 +99,7 @@
     <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
       {% if pagination.page > 1 %}
         <a
-          class="rounded border border-gray-text p-2 font-bold text-gray-text shadow-md hover:bg-gray-hover"
+          class="btn btn-gray p-2"
           href="/history/{{ target_date }}?page={{ pagination.page - 1 }}{% if pagination.limit != '100' %}&limit={{ pagination.limit }}{% endif %}"
         >
           {{ _('Previous') }}
@@ -110,7 +110,7 @@
       </span>
       {% if pagination.page < pagination.total_pages %}
         <a
-          class="rounded border border-gray-text p-2 font-bold text-gray-text shadow-md hover:bg-gray-hover"
+          class="btn btn-gray p-2"
           href="/history/{{ target_date }}?page={{ pagination.page + 1 }}{% if pagination.limit != '100' %}&limit={{ pagination.limit }}{% endif %}"
         >
           {{ _('Next') }}

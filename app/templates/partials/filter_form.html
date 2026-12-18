@@ -159,27 +159,15 @@
       </div>
     {% endif %}
 
-    <button
-      type="button"
-      id="play-random-btn"
-      class="cursor-pointer rounded border border-gray-text p-2 font-bold text-gray-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-gray-hover"
-    >
+    <button type="button" id="play-random-btn" class="btn btn-gray p-2">
       {{ _('Play Random') }}
     </button>
 
-    <button
-      type="button"
-      id="biggest-movers-btn"
-      class="cursor-pointer rounded border border-purple-text p-2 font-bold text-purple-text shadow-md ease-in-out hover:bg-purple-hover hover:transition-colors hover:duration-200"
-    >
+    <button type="button" id="biggest-movers-btn" class="btn btn-purple p-2">
       {{ _('Biggest Movers') }}
     </button>
 
-    <button
-      type="button"
-      id="clear-filters-btn"
-      class="cursor-pointer rounded border border-gray-text p-2 font-bold text-gray-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-gray-hover"
-    >
+    <button type="button" id="clear-filters-btn" class="btn btn-gray p-2">
       {{ _('Clear') }}
     </button>
 
@@ -204,11 +192,7 @@
     {% endif %}
 
     {% if current_user and (current_user.is_admin or is_local_env) %}
-      <button
-        type="button"
-        id="scrape-btn"
-        class="cursor-pointer rounded border border-amber-text p-2 font-bold text-amber-text shadow-md ease-in-out hover:bg-amber-hover hover:transition-colors hover:duration-200"
-      >
+      <button type="button" id="scrape-btn" class="btn btn-amber p-2">
         {{ _('Update Database') }}
       </button>
       <script>

@@ -19,10 +19,7 @@
         <p class="mb-2">
           {{ _('Download a JSON file containing all your rated tracks, including their rating and any notes.') }}
         </p>
-        <button
-          id="backup-button"
-          class="cursor-pointer rounded border border-sky-text p-2 font-bold text-sky-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-sky-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <button id="backup-button" class="btn btn-sky p-2">
           {{ _('Download Backup') }}
         </button>
       </div>
@@ -42,11 +39,7 @@
             accept=".json"
             class="w-full max-w-full min-w-0 rounded border border-sky-text shadow-md ease-in-out file:border-r file:border-sky-text file:p-2 file:font-bold file:text-sky-text hover:transition-colors hover:duration-200 hover:file:cursor-pointer hover:file:bg-sky-hover"
           />
-          <button
-            id="restore-button"
-            class="shrink-0 cursor-pointer rounded border border-sky-text p-2 font-bold text-sky-text shadow-md ease-in-out hover:transition-colors hover:duration-200 enabled:hover:bg-sky-hover disabled:cursor-not-allowed disabled:opacity-50"
-            disabled
-          >
+          <button id="restore-button" class="btn btn-sky shrink-0 p-2" disabled>
             {{ _('Upload and Restore') }}
           </button>
         </div>
@@ -250,7 +243,7 @@
               <button
                 type="submit"
                 id="save-profile-button"
-                class="cursor-pointer rounded border border-sky-text p-2 font-bold text-sky-text shadow-md ease-in-out hover:bg-sky-hover hover:transition-colors hover:duration-200"
+                class="btn btn-sky p-2"
               >
                 {{ _('Save Profile Settings') }}
               </button>

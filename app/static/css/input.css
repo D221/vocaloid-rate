@@ -136,12 +136,38 @@
     @apply slim:hidden!;
   }
 
-  button[data-notes-toggle].has-note {
-    @apply border-green-text text-green-text;
+  /* Shared button recipe: colour variants set border/text/hover; size and
+     layout utilities stay on the element so they can override the base. */
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded border font-bold shadow-md transition-colors duration-200 ease-in-out disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  button[data-notes-toggle] {
-    @apply border-gray-text text-gray-text;
+  .btn-gray {
+    @apply border-gray-text text-gray-text hover:bg-gray-hover;
+  }
+
+  .btn-cyan {
+    @apply border-cyan-text text-cyan-text hover:bg-cyan-hover;
+  }
+
+  .btn-sky {
+    @apply border-sky-text text-sky-text hover:bg-sky-hover;
+  }
+
+  .btn-amber {
+    @apply border-amber-text text-amber-text hover:bg-amber-hover;
+  }
+
+  .btn-green {
+    @apply border-green-text text-green-text hover:bg-green-hover;
+  }
+
+  .btn-purple {
+    @apply border-purple-text text-purple-text hover:bg-purple-hover;
+  }
+
+  .btn-red {
+    @apply border-red-text text-red-text hover:bg-red-hover;
   }
 
   #player-repeat-btn.active,
@@ -211,13 +237,13 @@
   #tracks-table-body tr > td:nth-child(1) {
     grid-column: 1;
     grid-row: 1;
-    padding: 0;
+    padding: 0.5rem 0 0.5rem 0.5rem;
   }
 
   #tracks-table-body tr > td:nth-child(1) img {
     height: 4.5rem;
     width: 4.5rem;
-    border-radius: 0 0.5rem 0.5rem 0;
+    border-radius: 0.5rem;
     object-fit: cover;
   }
 
@@ -337,4 +363,11 @@
   .slim-mode-html #tracks-table-body tr > td:nth-child(2) {
     grid-column: 1;
   }
+}
+
+/* Native rating dialog: top-layer backdrop and scroll containment. */
+#rating-modal::backdrop {
+  background-color: rgb(0 0 0 / 0.5);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

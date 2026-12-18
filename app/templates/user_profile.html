@@ -24,10 +24,7 @@
     </div>
     {% if current_user and current_user.id == profile_user.id %}
       <div class="mt-4 md:mt-0">
-        <a
-          href="/options"
-          class="rounded border border-cyan-text px-4 py-2 font-bold text-cyan-text shadow-md ease-in-out hover:bg-cyan-hover hover:transition-colors hover:duration-200"
-        >
+        <a href="/options" class="btn btn-cyan px-4 py-2">
           {{ _('Edit Profile Settings') }}
         </a>
       </div>
