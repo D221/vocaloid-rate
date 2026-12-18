@@ -1,4 +1,4 @@
-"""VocaDB artist profiles cached on producer rows, refreshed weekly."""
+"""VocaDB artist profiles cached on producer and voicebank rows, refreshed weekly."""
 
 import datetime
 import html
@@ -43,33 +43,33 @@ def _utcnow() -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
-def get_producer_profile(
-    db: Session, producer: models.Producer
+def _get_profile(
+    db: Session, entity: models.Producer | models.Voicebank
 ) -> dict[str, Any] | None:
-    """Returns the producer's VocaDB profile, refreshing it after a week."""
-    synced_at = producer.vocadb_synced_at
+    """Returns the artist's VocaDB profile, refreshing it after a week."""
+    synced_at = entity.vocadb_synced_at
     if synced_at is None or _utcnow() - synced_at >= PROFILE_TTL:
         try:
-            fetched: Any = vocadb.fetch_artist(producer.name)
+            fetched: Any = vocadb.fetch_artist(entity.name)
         except Exception:
             logger.exception(
-                "VocaDB fetch failed for producer %s; keeping previous cache",
-                producer.name,
+                "VocaDB fetch failed for artist %s; keeping previous cache",
+                entity.name,
             )
             fetched = _FAILED
         if fetched is not _FAILED:
             # Stamped even on a genuine no-match (fetched is None), so unknown
-            # producers retry weekly — but transport failures above never
+            # artists retry weekly — but transport failures above never
             # stamp, so an outage can't poison the cache for a week.
-            producer.vocadb_data = json.dumps(fetched)
-            producer.vocadb_synced_at = _utcnow()
+            entity.vocadb_data = json.dumps(fetched)
+            entity.vocadb_synced_at = _utcnow()
             db.commit()
-    if not producer.vocadb_data:
+    if not entity.vocadb_data:
         return None
     try:
-        profile: dict[str, Any] = json.loads(producer.vocadb_data)
+        profile: dict[str, Any] = json.loads(entity.vocadb_data)
     except ValueError:
-        logger.warning("Discarding corrupt VocaDB cache for producer %s", producer.id)
+        logger.warning("Discarding corrupt VocaDB cache for artist %s", entity.id)
         return None
     if not isinstance(profile, dict):
         return None
@@ -80,39 +80,95 @@ def get_producer_profile(
     return profile
 
 
+def get_producer_profile(
+    db: Session, producer: models.Producer
+) -> dict[str, Any] | None:
+    """Returns the producer's VocaDB profile, refreshing it after a week."""
+    return _get_profile(db, producer)
+
+
+def get_voicebank_profile(
+    db: Session, voicebank: models.Voicebank
+) -> dict[str, Any] | None:
+    """Returns the voicebank's VocaDB profile, refreshing it after a week."""
+    return _get_profile(db, voicebank)
+
+
 def _get_db_session() -> Session:
     return SessionLocal()
 
 
-def refresh_stale_profiles(limit: int = 40, delay: float = 0.25) -> int:
-    """Cron backfill/refresh of the oldest stale producer profiles.
+def _stale_profile_query(
+    db: Session,
+    model: type[models.Producer] | type[models.Voicebank],
+    cutoff: datetime.datetime,
+):
+    return db.query(model.id).filter(
+        or_(
+            model.vocadb_synced_at.is_(None),
+            model.vocadb_synced_at < cutoff,
+        )
+    )
 
-    Runs a bounded batch per invocation (the daily scrape cron), oldest
-    `vocadb_synced_at` first, committing per producer — so a serverless
-    timeout mid-batch just resumes next run, and the polite `delay` keeps
-    the request rate gentle. The default batch is sized for a 60s
-    serverless invocation (~0.7s per producer: 2 requests + delay).
-    Returns how many producers were attempted.
-    """
+
+def count_stale_profiles() -> int:
+    """Number of producer/voicebank rows whose profile cache is stale."""
     db = _get_db_session()
     try:
         cutoff = _utcnow() - PROFILE_TTL
-        stale = (
-            db.query(models.Producer)
-            .filter(
-                or_(
-                    models.Producer.vocadb_synced_at.is_(None),
-                    models.Producer.vocadb_synced_at < cutoff,
-                )
-            )
-            .order_by(models.Producer.vocadb_synced_at.asc().nulls_first())
-            .limit(limit)
-            .all()
+        return sum(
+            _stale_profile_query(db, model, cutoff).count()
+            for model in (models.Producer, models.Voicebank)
         )
-        for producer in stale:
-            get_producer_profile(db, producer)
-            if delay:
-                time.sleep(delay)
-        return len(stale)
+    finally:
+        db.close()
+
+
+def refresh_stale_profiles(
+    limit: int | None = None,
+    voicebank_limit: int | None = None,
+    delay: float = 0.25,
+    deadline: float | None = None,
+) -> int:
+    """Cron backfill/refresh of the oldest stale artist profiles.
+
+    Bounded per invocation by ``deadline`` (a ``time.monotonic()`` timestamp)
+    and/or fixed caps (25 producers + 5 voicebanks when no deadline is given),
+    committing per artist so a serverless timeout mid-batch just resumes next
+    run. The polite ``delay`` keeps the request rate gentle. Returns how many
+    artists were attempted.
+    """
+    if deadline is None:
+        limit = 25 if limit is None else limit
+        voicebank_limit = 5 if voicebank_limit is None else voicebank_limit
+    db = _get_db_session()
+    try:
+        cutoff = _utcnow() - PROFILE_TTL
+        attempted = 0
+        for model, cap in (
+            (models.Producer, limit),
+            (models.Voicebank, voicebank_limit),
+        ):
+            query = _stale_profile_query(db, model, cutoff).order_by(
+                model.vocadb_synced_at.asc().nulls_first(),
+                model.id.asc(),
+            )
+            if cap is not None:
+                query = query.limit(cap)
+            for (entity_id,) in query.all():
+                if deadline is not None and time.monotonic() >= deadline:
+                    return attempted
+                entity = db.get(model, entity_id)
+                if entity is None:
+                    continue
+                _get_profile(db, entity)
+                attempted += 1
+                # Still stale means the fetch failed (transport/HTTP error):
+                # stop this run instead of hammering VocaDB.
+                if entity.vocadb_synced_at is None or entity.vocadb_synced_at < cutoff:
+                    return attempted
+                if delay:
+                    time.sleep(delay)
+        return attempted
     finally:
         db.close()

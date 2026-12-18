@@ -76,10 +76,12 @@ def get_smart_lyrics(
     if not track:
         raise HTTPException(status_code=404, detail="Track not found in local database")
 
-    search_result = search_vocadb(
-        track.producer.split(",")[0].strip(), track.title, track.title_jp
-    )
-    song_id = search_result.get("song_id")
+    song_id = track.vocadb_song_id
+    if not song_id:
+        search_result = search_vocadb(
+            track.producer.split(",")[0].strip(), track.title, track.title_jp
+        )
+        song_id = search_result.get("song_id")
 
     if not song_id:
         return {"lyrics": []}
@@ -96,7 +98,21 @@ def search_vocadb_artist(producer: str):
 
 
 @router.get("/api/vocadb_search")
-def search_vocadb(producer: str, title_en: str, title_jp: str | None = None):
+def search_vocadb(
+    producer: str,
+    title_en: str,
+    title_jp: str | None = None,
+    track_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    # The stored id is the exact song: no VocaDB search needed.
+    if track_id is not None:
+        track = db.query(models.Track).filter(models.Track.id == track_id).first()
+        if track and track.vocadb_song_id:
+            return {
+                "url": f"{vocadb.VOCADB_BASE}/S/{track.vocadb_song_id}",
+                "song_id": track.vocadb_song_id,
+            }
     return vocadb.search_song(producer, title_en, title_jp)
 
 

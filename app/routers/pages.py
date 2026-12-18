@@ -5,6 +5,7 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import crud, models
@@ -18,8 +19,12 @@ from app.dependencies import (
     get_translations,
     locale_template_response,
 )
-from app.services.producer_profiles import get_producer_profile
+from app.services.producer_profiles import (
+    get_producer_profile,
+    get_voicebank_profile,
+)
 from app.services.scraping import is_initial_scrape_in_progress
+from app.services.vocadb_songs import get_related_songs, get_song
 from app.utils.view_helpers import (
     build_limit_offset,
     collect_producers_and_voicebanks,
@@ -53,6 +58,21 @@ def _tracks_by_newest(tracks: list[models.Track]) -> list[models.Track]:
         key=lambda track: track.published_date or datetime.min,
         reverse=True,
     )
+
+
+def _cached_profile_images(entities: list) -> dict[int, str]:
+    """Avatar map from already cached profiles; never calls VocaDB."""
+    images: dict[int, str] = {}
+    for entity in entities:
+        if not entity.vocadb_data:
+            continue
+        try:
+            profile = json.loads(entity.vocadb_data)
+        except ValueError:
+            continue
+        if isinstance(profile, dict) and profile.get("image_url"):
+            images[entity.id] = profile["image_url"]
+    return images
 
 
 async def _render_page(
@@ -190,6 +210,87 @@ async def view_about_page(
         ),
     }
     return await _render_page("about.html", request, translations, context)
+
+
+@router.get("/tags")
+async def view_tags_index(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User | None = Depends(get_optional_current_user),
+    translations: Translations = Depends(get_translations),
+):
+    _ = translations.gettext
+    tag_counts = crud.get_tag_counts(db)
+    context = {
+        "request": request,
+        "current_user": current_user,
+        "_": _,
+        "locale": _get_locale(translations),
+        "title": _("Tags"),
+        "tag_counts": tag_counts,
+        "meta_description": _("Browse tracks by their VocaDB tag."),
+    }
+    return await _render_page("tags_index.html", request, translations, context)
+
+
+@router.get("/tag/{tag_name:path}")
+async def view_tag_page(
+    tag_name: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User | None = Depends(get_optional_current_user),
+    page: int = 1,
+    limit: str = "all",
+    translations: Translations = Depends(get_translations),
+):
+    _ = translations.gettext
+    locale = _get_locale(translations)
+    if not crud.tag_exists(db, tag_name):
+        raise HTTPException(status_code=404, detail="Tag not found")
+
+    total_tracks = crud.get_tracks_count(
+        db,
+        user_id=current_user.id if current_user else None,
+        tag_filter=tag_name,
+        locale=locale,
+    )
+    limit_val, total_pages, skip = build_limit_offset(
+        limit, total_tracks, page, ceiling=limit_ceiling(current_user)
+    )
+    tracks = crud.get_tracks(
+        db,
+        user_id=current_user.id if current_user else None,
+        skip=skip,
+        limit=limit_val,
+        tag_filter=tag_name,
+        locale=locale,
+    )
+
+    title = _("Tracks tagged “%(tag)s”") % {"tag": tag_name}
+    meta_description = _("Tracks tagged “%(tag)s” on Vocaloid Rate.") % {
+        "tag": tag_name
+    }
+    count_label = _("track") if total_tracks == 1 else _("tracks")
+    count_text = f"{total_tracks} {count_label}"
+
+    context = {
+        "request": request,
+        "current_user": current_user,
+        "_": _,
+        "locale": locale,
+        "title": title,
+        "tag_name": tag_name,
+        "tracks": tracks,
+        "meta_description": meta_description,
+        "count_text": count_text,
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total_pages": total_pages,
+            "total_tracks": total_tracks,
+        },
+    }
+    return await _render_page("tag_view.html", request, translations, context)
 
 
 @router.get("/playlists")
@@ -640,13 +741,17 @@ async def read_recommendations(
 @router.get("/explore")
 async def view_explore_page(
     request: Request,
+    db: Session = Depends(get_db),
     current_user: models.User | None = Depends(get_optional_current_user),
     translations: Translations = Depends(get_translations),
 ):
+    _ = translations.gettext
+    tag_counts = crud.get_tag_counts(db)[:8]
     context = {
         "request": request,
         "current_user": current_user,
-        "_": translations.gettext,
+        "_": _,
+        "tag_counts": tag_counts,
     }
     return await _render_page("explore.html", request, translations, context)
 
@@ -684,26 +789,34 @@ async def view_producers_index(
     db: Session = Depends(get_db),
     current_user: models.User | None = Depends(get_optional_current_user),
     translations: Translations = Depends(get_translations),
+    sort: str | None = None,
 ):
     _ = translations.gettext
     producers = db.query(models.Producer).order_by(models.Producer.name).all()
     # Avatars come only from profiles already cached (detail-page views and
-    # the daily cron backfill) — the index itself never calls VocaDB.
-    images: dict[int, str] = {}
-    for producer in producers:
-        if producer.vocadb_data:
-            try:
-                image_url = (json.loads(producer.vocadb_data) or {}).get("image_url")
-            except ValueError:
-                continue
-            if image_url:
-                images[producer.id] = image_url
+    # the daily cron backfill) - the index itself never calls VocaDB.
+    images = _cached_profile_images(producers)
+    counts: dict[int, int] = {}
+    for row in (
+        db.query(
+            models.track_producers.c.producer_id,
+            func.count(models.track_producers.c.track_id),
+        )
+        .group_by(models.track_producers.c.producer_id)
+        .all()
+    ):
+        counts[int(row[0])] = int(row[1])
+    sort_mode = "tracks" if sort == "tracks" else "name"
+    if sort_mode == "tracks":
+        producers.sort(key=lambda p: (-counts.get(p.id, 0), p.name.casefold()))
     context = {
         "request": request,
         "current_user": current_user,
         "_": _,
         "entities": producers,
         "images": images,
+        "counts": counts,
+        "sort": sort_mode,
         "type": "producer",
         "title": _("Vocaloid Producers"),
         "subtitle": _(
@@ -721,6 +834,66 @@ async def view_producers_index(
 # :path on both entity routes: names containing "/" (e.g. "Jamie Paige /
 # JamieP", voicebank "Leo/need") must resolve — Jinja's urlencode leaves "/"
 # literal and Starlette decodes %2F before routing, so [^/]+ would 404 them.
+@router.get("/track/{track_id}")
+async def view_track_page(
+    track_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User | None = Depends(get_optional_current_user),
+    translations: Translations = Depends(get_translations),
+):
+    _ = translations.gettext
+    track = crud.get_track_for_user(
+        db, track_id, current_user.id if current_user else None
+    )
+    if not track:
+        raise HTTPException(status_code=404, detail="Track not found")
+
+    get_song(db, track)
+    song = track.vocadb_info or {}
+    if getattr(track, "_vocadb_fetch_failed", False):
+        related = song.get("related") or []
+    else:
+        related = get_related_songs(db, track)
+    related_song_ids = [
+        related_song["song_id"] for group in related for related_song in group["songs"]
+    ]
+    local_track_ids: dict[int, int] = {}
+    if related_song_ids:
+        rows = (
+            db.query(models.Track.vocadb_song_id, models.Track.id)
+            .filter(models.Track.vocadb_song_id.in_(related_song_ids))
+            .all()
+        )
+        local_track_ids = {
+            song_id: local_id for song_id, local_id in rows if song_id is not None
+        }
+
+    context = {
+        "request": request,
+        "current_user": current_user,
+        "_": _,
+        "locale": _get_locale(translations),
+        "tracks": [track],
+        "track": track,
+        "song": song,
+        "related": related,
+        "local_track_ids": local_track_ids,
+        "title": _("%(title)s by %(producer)s")
+        % {"title": track.title, "producer": track.producer},
+        "meta_description": _(
+            "Listen to %(title)s by %(producer)s featuring %(voicebank)s "
+            "on Vocaloid Rate."
+        )
+        % {
+            "title": track.title,
+            "producer": track.producer,
+            "voicebank": track.voicebank,
+        },
+    }
+    return await _render_page("track_view.html", request, translations, context)
+
+
 @router.get("/producer/{producer_name:path}")
 async def view_producer_page(
     producer_name: str,
@@ -794,14 +967,32 @@ async def view_voicebanks_index(
     db: Session = Depends(get_db),
     current_user: models.User | None = Depends(get_optional_current_user),
     translations: Translations = Depends(get_translations),
+    sort: str | None = None,
 ):
     _ = translations.gettext
     voicebanks = db.query(models.Voicebank).order_by(models.Voicebank.name).all()
+    images = _cached_profile_images(voicebanks)
+    counts: dict[int, int] = {}
+    for row in (
+        db.query(
+            models.track_voicebanks.c.voicebank_id,
+            func.count(models.track_voicebanks.c.track_id),
+        )
+        .group_by(models.track_voicebanks.c.voicebank_id)
+        .all()
+    ):
+        counts[int(row[0])] = int(row[1])
+    sort_mode = "tracks" if sort == "tracks" else "name"
+    if sort_mode == "tracks":
+        voicebanks.sort(key=lambda v: (-counts.get(v.id, 0), v.name.casefold()))
     context = {
         "request": request,
         "current_user": current_user,
         "_": _,
         "entities": voicebanks,
+        "images": images,
+        "counts": counts,
+        "sort": sort_mode,
         "type": "voicebank",
         "title": _("Vocaloid Voicebanks"),
         "subtitle": _(
@@ -834,13 +1025,21 @@ async def view_voicebank_page(
         raise HTTPException(status_code=404, detail="Voicebank not found")
 
     tracks = _tracks_by_newest(voicebank.tracks)[:ENTITY_PAGE_LIMIT]
+    profile = get_voicebank_profile(db, voicebank)
+    profile_image = (profile or {}).get("image_url")
+    # JSON-LD/meta want plain text: unwrap markdown links to their labels.
+    description = re.sub(
+        r"\[([^\]]+)\]\([^)]+\)", r"\1", (profile or {}).get("description") or ""
+    ) or _("Vocaloid voicebank %(name)s tracks on Vocaloid Rate.") % {
+        "name": voicebank.name
+    }
     entity_json_ld = {
         "@context": "https://schema.org",
         "@type": "MusicGroup",
         "name": voicebank.name,
-        "description": _("Vocaloid voicebank %(name)s tracks on Vocaloid Rate.")
-        % {"name": voicebank.name},
+        "description": description,
         "genre": "Vocaloid",
+        **({"image": profile_image} if profile_image else {}),
         "track": [
             {
                 "@type": "MusicRecording",
@@ -858,14 +1057,20 @@ async def view_voicebank_page(
         "entity": voicebank,
         "type": "voicebank",
         "tracks": tracks,
+        "profile": profile,
         "entity_json_ld": json.dumps(entity_json_ld),
         "title": _("%(name)s Vocaloid Songs") % {"name": voicebank.name},
         "subtitle": _("Newest Vocaloid tracks featuring %(name)s.")
         % {"name": voicebank.name},
-        "meta_description": _(
-            "Browse %(name)s Vocaloid songs on Vocaloid Rate, sorted by newest uploads."
-        )
-        % {"name": voicebank.name},
+        "meta_description": (
+            description[:160]
+            if profile and profile.get("description")
+            else _(
+                "Browse %(name)s Vocaloid songs on Vocaloid Rate, "
+                "sorted by newest uploads."
+            )
+            % {"name": voicebank.name}
+        ),
     }
     return await _render_page("entity_view.html", request, translations, context)
 

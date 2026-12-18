@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from sqlalchemy import (
     Boolean,
@@ -46,10 +47,22 @@ class Track(Base):
     voicebank_jp: Mapped[str | None] = mapped_column(String, nullable=True)
     image_url: Mapped[str | None] = mapped_column(String, nullable=True)
     rank: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    # VocaDB song matched from the YouTube PV, plus its cached display data
+    # (tags/albums/original PV) and when it was last resolved.
+    vocadb_song_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, index=True
+    )
+    vocadb_data: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vocadb_synced_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
 
     ratings: Mapped[list["Rating"]] = relationship("Rating", back_populates="track")
     lyrics: Mapped[list["Lyric"]] = relationship(
         "Lyric", back_populates="track", cascade="all, delete-orphan"
+    )
+    track_tags: Mapped[list["TrackTag"]] = relationship(
+        "TrackTag", back_populates="track", cascade="all, delete-orphan"
     )
 
     producers: Mapped[list["Producer"]] = relationship(
@@ -58,6 +71,17 @@ class Track(Base):
     voicebanks: Mapped[list["Voicebank"]] = relationship(
         "Voicebank", secondary=track_voicebanks, back_populates="tracks"
     )
+
+    @property
+    def vocadb_info(self) -> dict | None:
+        """Parsed VocaDB song cache; None when unresolved or no match."""
+        if not self.vocadb_data:
+            return None
+        try:
+            data = json.loads(self.vocadb_data)
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
 
     def to_dict(self) -> dict:
         """Returns a dictionary representation of the track for JSON serialization."""
@@ -184,6 +208,19 @@ class Lyric(Base):
     track: Mapped["Track"] = relationship("Track", back_populates="lyrics")
 
 
+class TrackTag(Base):
+    """Normalized VocaDB song tags for a track (one row per tag)."""
+
+    __tablename__ = "track_tags"
+
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    tag: Mapped[str] = mapped_column(String, primary_key=True, index=True)
+
+    track: Mapped["Track"] = relationship("Track", back_populates="track_tags")
+
+
 class Producer(Base):
     __tablename__ = "producers"
 
@@ -207,6 +244,11 @@ class Voicebank(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String, index=True, unique=True)
     name_jp: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Cached VocaDB artist profile (JSON) and when it was last fetched.
+    vocadb_data: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vocadb_synced_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
 
     tracks: Mapped[list["Track"]] = relationship(
         "Track", secondary=track_voicebanks, back_populates="voicebanks"

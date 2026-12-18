@@ -52,6 +52,23 @@ def get_track_by_link(db: Session, link: str):
     return db.query(models.Track).filter(models.Track.link == link).first()
 
 
+def get_track_for_user(db: Session, track_id: int, user_id: int | None = None):
+    """A single track with the viewer's rating eagerly loaded (track page)."""
+    return (
+        db.query(models.Track)
+        .outerjoin(
+            models.Rating,
+            and_(
+                models.Rating.track_id == models.Track.id,
+                models.Rating.user_id == user_id,
+            ),
+        )
+        .options(contains_eager(models.Track.ratings))
+        .filter(models.Track.id == track_id)
+        .first()
+    )
+
+
 def _previous_rank_subquery(db: Session):
     """Most recent recorded rank for the row's track (snapshot taken pre-scrape)."""
     return (
@@ -196,6 +213,7 @@ def get_tracks(
     title_filter: str | None = None,
     producer_filter: str | None = None,
     voicebank_filter: str | None = None,
+    tag_filter: str | None = None,
     sort_by: str | None = None,
     sort_dir: str = "asc",
     rank_filter: str = "ranked",
@@ -249,6 +267,11 @@ def get_tracks(
         voicebank_filter=voicebank_filter,
         locale=locale,
     )
+
+    if tag_filter:
+        query = query.filter(
+            models.Track.track_tags.any(models.TrackTag.tag == tag_filter)
+        )
 
     if exact_rating_filter is not None:
         query = query.filter(models.Rating.rating == exact_rating_filter)
@@ -317,6 +340,7 @@ def get_tracks_count(
     title_filter: str | None = None,
     producer_filter: str | None = None,
     voicebank_filter: str | None = None,
+    tag_filter: str | None = None,
     rank_filter: str = "ranked",
     exact_rating_filter: int | None = None,
     locale: str = "en",
@@ -344,6 +368,11 @@ def get_tracks_count(
         locale=locale,
     )
 
+    if tag_filter:
+        query = query.filter(
+            models.Track.track_tags.any(models.TrackTag.tag == tag_filter)
+        )
+
     # Apply the same rating filters as get_tracks for consistent counting
     if exact_rating_filter is not None or rated_filter in ["rated", "unrated"]:
         query = query.outerjoin(
@@ -363,6 +392,24 @@ def get_tracks_count(
 
     result = query.scalar()
     return int(result or 0)
+
+
+def get_tag_counts(db: Session) -> list[tuple[str, int]]:
+    """Count how many cached tracks carry each VocaDB tag, most used first."""
+    rows = (
+        db.query(models.TrackTag.tag, func.count(models.TrackTag.track_id))
+        .group_by(models.TrackTag.tag)
+        .order_by(func.count(models.TrackTag.track_id).desc(), models.TrackTag.tag)
+        .all()
+    )
+    return [(tag, int(count)) for tag, count in rows]
+
+
+def tag_exists(db: Session, tag: str) -> bool:
+    return (
+        db.query(models.TrackTag.track_id).filter(models.TrackTag.tag == tag).first()
+        is not None
+    )
 
 
 def _recently_added_base_query(

@@ -11,6 +11,17 @@ VOCADB_BASE = "https://vocadb.net"
 
 _HTML_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _HTML_TAG = re.compile(r"<[^>]+>")
+_YOUTUBE_ID = re.compile(
+    r"(?:youtube\.com/watch\?[^#]*?\bv=|youtu\.be/|youtube\.com/shorts/|youtube\.com/embed/)([A-Za-z0-9_-]{11})"
+)
+
+
+def youtube_video_id(url: str | None) -> str | None:
+    """Returns the YouTube video id of a watch/short/youtu.be link, if any."""
+    if not url:
+        return None
+    match = _YOUTUBE_ID.search(url)
+    return match.group(1) if match else None
 
 
 def _requests():
@@ -73,7 +84,9 @@ def fetch_artist(name: str) -> dict[str, Any] | None:
 
     detail_url = (
         f"{VOCADB_API_BASE}/artists/{artist_id}"
-        "?fields=Description,MainPicture,Names,WebLinks,Tags"
+        "?fields=Description,MainPicture,Names,WebLinks,Tags,"
+        "ArtistLinks,ArtistLinksReverse"
+        "&relations=LatestAlbums"
     )
     detail_response = requests.get(detail_url, headers=headers, timeout=10)
     detail_response.raise_for_status()
@@ -100,6 +113,36 @@ def fetch_artist(name: str) -> dict[str, Any] | None:
         for link in artist.get("webLinks") or []
         if not link.get("disabled")
     ]
+    # Artist-to-artist links both ways: circles/labels for producers, voice
+    # providers/illustrators for voicebanks.
+    relations: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for link in [
+        *(artist.get("artistLinks") or []),
+        *(artist.get("artistLinksReverse") or []),
+    ]:
+        related = link.get("artist") or {}
+        if not related.get("id") or related["id"] in seen:
+            continue
+        seen.add(related["id"])
+        relations.append(
+            {
+                "type": link.get("linkType") or "",
+                "name": related.get("name") or "",
+                "url": f"{VOCADB_BASE}/Ar/{related['id']}",
+                "artist_type": related.get("artistType"),
+            }
+        )
+    albums = [
+        {
+            "name": album.get("name") or "",
+            "url": f"{VOCADB_BASE}/Al/{album['id']}",
+            "year": (album.get("releaseDate") or {}).get("year"),
+            "disc_type": album.get("discType"),
+        }
+        for album in ((artist.get("relations") or {}).get("latestAlbums") or [])
+        if album.get("id")
+    ][:8]
     return {
         "artist_id": artist_id,
         "url": f"{VOCADB_BASE}/Ar/{artist_id}",
@@ -108,7 +151,104 @@ def fetch_artist(name: str) -> dict[str, Any] | None:
         "followers": (artist.get("stats") or {}).get("followerCount"),
         "tags": tags,
         "links": links,
+        "relations": relations[:10],
+        "albums": albums,
     }
+
+
+def fetch_song_by_pv(pv_id: str) -> dict[str, Any] | None:
+    """Fetches a VocaDB song by its YouTube PV id.
+
+    Returns None only when VocaDB has no song for that PV; transport/HTTP
+    failures raise, so callers can tell "no match" (cacheable) from an outage.
+    """
+    requests = _requests()
+    headers = {"Accept": "application/json"}
+    url = (
+        f"{VOCADB_API_BASE}/songs/byPv?pvService=Youtube&pvId={quote(pv_id)}"
+        "&fields=Tags,Albums,PVs,Artists"
+    )
+    response = requests.get(url, headers=headers, timeout=10)
+    response.raise_for_status()
+    song = response.json()
+    if not song or not song.get("id"):
+        return None
+
+    top_tags = sorted(
+        song.get("tags") or [], key=lambda t: t.get("count") or 0, reverse=True
+    )[:8]
+    tags = sorted(
+        name
+        for t in top_tags
+        if isinstance((name := (t.get("tag") or {}).get("name")), str)
+    )
+    albums = [
+        {
+            "name": album.get("name") or "",
+            "url": f"{VOCADB_BASE}/Al/{album['id']}",
+            "year": (album.get("releaseDate") or {}).get("year"),
+        }
+        for album in (song.get("albums") or [])[:3]
+        if album.get("id")
+    ]
+    original_pv = next(
+        (
+            {"service": pv.get("service") or "", "url": pv.get("url") or ""}
+            for pv in song.get("pvs") or []
+            if pv.get("pvType") == "Original"
+            and pv.get("service") != "Youtube"
+            and pv.get("url")
+            and not pv.get("disabled")
+        ),
+        None,
+    )
+    return {
+        "song_id": song["id"],
+        "url": f"{VOCADB_BASE}/S/{song['id']}",
+        "song_type": song.get("songType"),
+        "tags": tags,
+        "albums": albums,
+        "original_pv": original_pv,
+    }
+
+
+_RELATED_GROUPS = (
+    ("artist", "artistMatches"),
+    ("like", "likeMatches"),
+    ("tag", "tagMatches"),
+)
+
+
+def fetch_related_songs(song_id: int) -> list[dict[str, Any]]:
+    """VocaDB recommendations for a song, grouped for the track page.
+
+    Returns groups with songs by the same artists, similar songs, and songs
+    sharing tags; empty when VocaDB has none.
+    """
+    requests = _requests()
+    headers = {"Accept": "application/json"}
+    response = requests.get(
+        f"{VOCADB_API_BASE}/songs/{song_id}/related", headers=headers, timeout=10
+    )
+    response.raise_for_status()
+    data = response.json() or {}
+
+    groups: list[dict[str, Any]] = []
+    for key, field in _RELATED_GROUPS:
+        songs = [
+            {
+                "song_id": song["id"],
+                "name": song.get("name") or "",
+                "artist_string": song.get("artistString") or "",
+                "song_type": song.get("songType"),
+                "url": f"{VOCADB_BASE}/S/{song['id']}",
+            }
+            for song in (data.get(field) or [])[:6]
+            if song.get("id") and song["id"] != song_id
+        ]
+        if songs:
+            groups.append({"key": key, "songs": songs})
+    return groups
 
 
 def search_song(
