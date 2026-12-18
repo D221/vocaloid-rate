@@ -72,14 +72,6 @@ const showToast = (message, type = "success") => {
   }, 2500); // Toast visible for 2.5 seconds
 };
 
-const setNotesButtonLabel = (button, hasNote) => {
-  if (!button) return;
-  button.innerHTML = `
-    <span class="2xl:hidden">${window._("Note")}</span>
-    <span class="hidden 2xl:inline">${hasNote ? window._("Edit Note") : window._("Add Note")}</span>
-  `;
-};
-
 const getTrackRowFromRatingForm = (form) =>
   form?.closest("tr[data-track-id]") || null;
 
@@ -100,35 +92,8 @@ const setCompactRatingButtonLabel = (button, rating, hasNote = false) => {
     numericRating > 0
       ? `★ ${numericRating.toFixed(1).replace(/\.0$/, "")}`
       : `☆ ${window._("Rate")}`;
-  button.classList.remove(
-    "border-amber-text",
-    "text-amber-text",
-    "border-yellow-500",
-    "text-yellow-500",
-    "border-cyan-text",
-    "text-cyan-text",
-    "hover:bg-amber-hover",
-    "hover:bg-cyan-hover",
-  );
-  if (hasNote) {
-    button.classList.add(
-      "border-cyan-text",
-      "text-cyan-text",
-      "hover:bg-cyan-hover",
-    );
-  } else if (numericRating > 0) {
-    button.classList.add(
-      "border-yellow-500",
-      "text-yellow-500",
-      "hover:bg-amber-hover",
-    );
-  } else {
-    button.classList.add(
-      "border-amber-text",
-      "text-amber-text",
-      "hover:bg-amber-hover",
-    );
-  }
+  button.classList.remove("btn-amber", "btn-cyan");
+  button.classList.add(hasNote ? "btn-cyan" : "btn-amber");
 };
 
 const THUMBNAIL_UPGRADE_ITEM_LIMIT = 80;
@@ -669,7 +634,7 @@ const updateActiveFilterDisplay = () => {
     return;
   }
 
-  html += `<button type="button" data-clear-summary-filters class="ml-auto rounded border border-red-text px-2 py-1 text-xs font-bold text-red-text hover:bg-red-hover">${window._("Clear")}</button>`;
+  html += `<button type="button" data-clear-summary-filters class="btn btn-red ml-auto px-2 py-1 text-xs">${window._("Clear")}</button>`;
   html += "</div></div>";
 
   summaryContainer.classList.remove("hidden");
@@ -761,7 +726,7 @@ const openPlaylistModal = async (trackId, buttonElement) => {
       </div>
       <div class="mt-2 border-t border-border pt-2">
           <input type="text" data-new-playlist-name placeholder="${window._("Or create new...")}" class="w-full rounded border border-border bg-background p-2 text-foreground placeholder:text-gray-text">
-          <button data-create-playlist class="mt-2 w-full cursor-pointer rounded border border-cyan-text px-2 py-1 text-cyan-text ease-in-out  hover:transition-colors hover:duration-200 hover:bg-cyan-hover disabled:opacity-50" disabled>${window._("Create & Add")}</button>
+          <button data-create-playlist class="btn btn-cyan mt-2 w-full px-2 py-1" disabled>${window._("Create & Add")}</button>
       </div>`;
 
     document.body.appendChild(modal);
@@ -1344,59 +1309,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, 100);
   }
 
-  const updateStarPreview = (container, event) => {
-    const rect = container.getBoundingClientRect();
-    const mouseX = event.clientX - rect.left;
-    const rating = Math.round((mouseX / rect.width) * 10);
-    const clampedRating = Math.max(1, Math.min(10, rating));
-    const widthPercentage = (clampedRating / 10.0) * 100;
-    container.style.setProperty("--rating-width", `${widthPercentage}%`);
-    return clampedRating;
-  };
-
   let activeRatingModalForm = null;
   let activeModalRating = 0;
   let activeRatingModalTrigger = null;
 
+  const getRatingModalError = (modal) =>
+    modal.querySelector("[data-rating-modal-error]");
+
+  const clearRatingModalError = (modal) => {
+    const error = getRatingModalError(modal);
+    if (!error) return;
+    error.textContent = "";
+    error.classList.add("hidden");
+  };
+
+  const showRatingModalError = (modal, message) => {
+    const error = getRatingModalError(modal);
+    if (!error) return;
+    error.textContent = message;
+    error.classList.remove("hidden");
+    if (modal.open && activeRatingModalTrigger) {
+      positionRatingModal(modal, activeRatingModalTrigger);
+    }
+  };
+
+  const resetRatingModalState = (modal) => {
+    activeRatingModalForm = null;
+    activeModalRating = 0;
+    activeRatingModalTrigger = null;
+    clearRatingModalError(modal);
+  };
+
   const closeRatingModal = () => {
     const modal = document.getElementById("rating-modal");
     if (!modal) return;
-    modal.classList.add("hidden");
-    modal.classList.remove("flex");
-    activeRatingModalForm = null;
-    activeModalRating = 0;
-    const trigger = activeRatingModalTrigger;
-    activeRatingModalTrigger = null;
-    if (trigger && typeof trigger.focus === "function") trigger.focus();
-  };
-
-  const ensureClearRatingButton = (form) => {
-    if (form.querySelector("[data-clear-rating]")) return;
-    const deleteButtonHTML = `
-      <button data-clear-rating type="button" data-delete-endpoint="${form.action}/delete"
-        class="shadow-md p-1 rounded border border-red-text text-red-text font-bold cursor-pointer ease-in-out hover:transition-colors hover:duration-200 hover:bg-red-hover">
-        <span class="inline-block h-6 w-6">${getIconSVG("xmark")}</span>
-      </button>`;
-    const buttonContainer = form.querySelector(
-      "button[data-notes-toggle]",
-    )?.parentElement;
-    if (buttonContainer) {
-      buttonContainer.insertAdjacentHTML("beforeend", deleteButtonHTML);
-    }
+    resetRatingModalState(modal);
+    if (modal.open) modal.close();
   };
 
   const applyRatingToFormUI = (form, rating) => {
     const ratingContainer = form.querySelector("[data-star-rating]");
     if (ratingContainer) {
       ratingContainer.dataset.rating = String(rating);
-      ratingContainer.style.setProperty(
-        "--rating-width",
-        `${(rating / 10) * 100}%`,
-      );
-    }
-    const radioToSelect = form.querySelector(`input[value="${rating}"]`);
-    if (radioToSelect) {
-      radioToSelect.checked = true;
     }
     const compactButton = form.querySelector("[data-open-rating-modal]");
     setCompactRatingButtonLabel(compactButton, rating, hasNoteForForm(form));
@@ -1415,89 +1369,107 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!response.ok) {
       throw new Error(window._("Failed to save rating."));
     }
-    applyRatingToFormUI(form, rating);
     if (notesValue !== null) {
       const notesInput = getTrackNotesInputFromForm(form);
       if (notesInput) {
         notesInput.value = notesValue;
       }
-      const notesBtn = form.querySelector("button[data-notes-toggle]");
-      if (notesBtn) {
-        const hasNote = notesValue.trim().length > 0;
-        notesBtn.classList.toggle("border-cyan-text", hasNote);
-        notesBtn.classList.toggle("text-cyan-text", hasNote);
-        notesBtn.classList.toggle("border-gray-text", !hasNote);
-        notesBtn.classList.toggle("text-gray-text", !hasNote);
-        setNotesButtonLabel(notesBtn, hasNote);
-      }
-      const compactButton = form.querySelector("[data-open-rating-modal]");
-      setCompactRatingButtonLabel(
-        compactButton,
-        rating,
-        notesValue.trim().length > 0,
-      );
     }
-    ensureClearRatingButton(form);
+    applyRatingToFormUI(form, rating);
+  };
+
+  const resetRatingFormUI = (form) => {
+    const ratingContainer = form.querySelector("[data-star-rating]");
+    if (ratingContainer) {
+      ratingContainer.dataset.rating = "0";
+    }
+    const compactButton = form.querySelector("[data-open-rating-modal]");
+    setCompactRatingButtonLabel(compactButton, 0, false);
+    const notesInput = getTrackNotesInputFromForm(form);
+    if (notesInput) {
+      notesInput.value = "";
+    }
   };
 
   const getRatingModal = () => {
     let modal = document.getElementById("rating-modal");
     if (modal) return modal;
 
-    modal = document.createElement("div");
+    modal = document.createElement("dialog");
     modal.id = "rating-modal";
-    modal.className =
-      "fixed inset-0 z-[2100] hidden items-end justify-center bg-black/50 p-4";
-    modal.setAttribute("role", "dialog");
-    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("closedby", "any");
     modal.setAttribute("aria-labelledby", "rating-modal-title");
-    modal.setAttribute("tabindex", "-1");
+    modal.className =
+      "fixed inset-auto m-0 max-h-none max-w-none rounded-xl border border-border bg-card-bg p-4 text-foreground shadow-2xl overscroll-contain";
     modal.innerHTML = `
-      <div class="w-full max-w-md rounded-xl border border-border bg-card-bg p-4 shadow-2xl">
-        <div class="mb-3 flex items-center justify-between">
-          <h3 id="rating-modal-title" class="text-lg font-bold text-header">${window._("Rate Track")}</h3>
-          <button type="button" data-rating-modal-close class="rounded border border-gray-text px-2 py-1 text-xs font-bold text-gray-text hover:bg-gray-hover">${window._("Close")}</button>
-        </div>
-        <div class="mb-3 text-sm text-gray-text" data-rating-modal-current></div>
-        <div class="grid grid-cols-5 gap-2" data-rating-modal-grid></div>
-        <div class="mt-3">
-          <label class="mb-1 block text-sm font-bold text-header" for="rating-modal-notes">${window._("Note")}</label>
-          <textarea id="rating-modal-notes" data-rating-modal-notes class="h-24 w-full rounded border border-border bg-background p-2 text-sm text-foreground" placeholder="${window._("Add a note")}"></textarea>
-        </div>
-        <div class="mt-3 flex justify-between">
-          <button type="button" data-rating-modal-clear class="rounded border border-red-text px-3 py-2 text-sm font-bold text-red-text hover:bg-red-hover">${window._("Clear")}</button>
-          <button type="button" data-rating-modal-save class="rounded border border-sky-text px-3 py-2 text-sm font-bold text-sky-text hover:bg-sky-hover">${window._("Save")}</button>
-        </div>
+      <div class="mb-3 flex items-center justify-between">
+        <h1 id="rating-modal-title" class="text-lg font-bold text-header">${window._("Rate Track")}</h1>
+        <button type="button" data-rating-modal-close class="btn btn-gray px-2 py-1 text-xs">${window._("Close")}</button>
+      </div>
+      <p data-rating-modal-error role="alert" class="mb-3 hidden rounded-md bg-red-text px-3 py-2 text-sm text-white"></p>
+      <div class="mb-3 text-sm text-gray-text" data-rating-modal-current></div>
+      <div class="grid grid-cols-5 gap-2" data-rating-modal-grid></div>
+      <div class="mt-3">
+        <label class="mb-1 block text-sm font-bold text-header" for="rating-modal-notes">${window._("Note")}</label>
+        <textarea id="rating-modal-notes" data-rating-modal-notes class="h-24 w-full rounded border border-border bg-background p-2 text-sm text-foreground" placeholder="${window._("Add a note")}"></textarea>
+      </div>
+      <div class="mt-3 flex justify-between">
+        <button type="button" data-rating-modal-clear class="btn btn-red px-3 py-2 text-sm">${window._("Clear")}</button>
+        <button type="button" data-rating-modal-save class="btn btn-sky px-3 py-2 text-sm">${window._("Save")}</button>
       </div>
     `;
 
     document.body.appendChild(modal);
 
-    modal.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeRatingModal();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const focusable = Array.from(
-        modal.querySelectorAll(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((el) => el.offsetParent !== null);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+    modal.addEventListener("close", () => resetRatingModalState(modal));
+
+    window.addEventListener("resize", () => {
+      if (modal.open && activeRatingModalTrigger) {
+        positionRatingModal(modal, activeRatingModalTrigger);
       }
     });
 
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const isOutside = (event) => {
+        const rect = modal.getBoundingClientRect();
+        return (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        );
+      };
+      modal.addEventListener("pointerdown", (event) => {
+        pressedOutside = isOutside(event);
+      });
+      modal.addEventListener("pointerup", (event) => {
+        if (pressedOutside && isOutside(event)) modal.close();
+        pressedOutside = false;
+      });
+    }
+
     return modal;
+  };
+
+  const positionRatingModal = (modal, trigger) => {
+    if (!modal || !trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const margin = 8;
+    const width = Math.min(448, window.innerWidth - margin * 2);
+    modal.style.width = `${width}px`;
+    const height = modal.offsetHeight;
+    const left = Math.max(
+      margin,
+      Math.min(rect.right - width, window.innerWidth - width - margin),
+    );
+    // Always open below the button, as low as the viewport allows.
+    const top = Math.max(
+      margin,
+      Math.min(rect.bottom + margin, window.innerHeight - height - margin),
+    );
+    modal.style.left = `${left}px`;
+    modal.style.top = `${top}px`;
   };
 
   const renderRatingModalGrid = (modal, selectedRating) => {
@@ -1929,11 +1901,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       closePlaylistModals();
       return; // Stop processing to prevent other actions
     }
-    if (e.target.id === "rating-modal") {
-      closeRatingModal();
-      return;
-    }
-
     const ratingModalClose = e.target.closest("[data-rating-modal-close]");
     if (ratingModalClose) {
       e.preventDefault();
@@ -1942,30 +1909,44 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const modalRatingButton = e.target.closest("[data-modal-rating-value]");
-    if (modalRatingButton) {
+    if (modalRatingButton && activeRatingModalForm) {
       e.preventDefault();
-      activeModalRating = parseInt(
-        modalRatingButton.dataset.modalRatingValue,
-        10,
-      );
+      const rating = parseInt(modalRatingButton.dataset.modalRatingValue, 10);
       const modal = getRatingModal();
+      activeModalRating = rating;
       renderRatingModalGrid(modal, activeModalRating);
+      clearRatingModalError(modal);
+      const notesText =
+        modal.querySelector("[data-rating-modal-notes]")?.value ?? "";
+      submitRating(activeRatingModalForm, rating, notesText)
+        .then(() => {
+          closeRatingModal();
+          showToast(window._("Rating saved."));
+        })
+        .catch((error) =>
+          showRatingModalError(modal, error.message || window._("Error")),
+        );
       return;
     }
 
     const ratingModalSave = e.target.closest("[data-rating-modal-save]");
-    if (ratingModalSave && activeRatingModalForm && activeModalRating > 0) {
+    if (ratingModalSave && activeRatingModalForm) {
       e.preventDefault();
       const modal = getRatingModal();
+      if (activeModalRating <= 0) {
+        showRatingModalError(modal, window._("Select a rating"));
+        return;
+      }
+      clearRatingModalError(modal);
       const notesText =
         modal.querySelector("[data-rating-modal-notes]")?.value ?? "";
       submitRating(activeRatingModalForm, activeModalRating, notesText)
         .then(() => {
-          showToast(window._("Rating saved."));
           closeRatingModal();
+          showToast(window._("Rating saved."));
         })
         .catch((error) =>
-          showToast(error.message || window._("Error"), "error"),
+          showRatingModalError(modal, error.message || window._("Error")),
         );
       return;
     }
@@ -1973,28 +1954,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     const ratingModalClear = e.target.closest("[data-rating-modal-clear]");
     if (ratingModalClear && activeRatingModalForm) {
       e.preventDefault();
-      const clearBtn = activeRatingModalForm.querySelector(
-        "[data-clear-rating]",
-      );
-      if (clearBtn) {
-        clearBtn.click();
-      } else {
-        const ratingContainer =
-          activeRatingModalForm.querySelector("[data-star-rating]");
-        if (ratingContainer) {
-          ratingContainer.dataset.rating = "0";
-          ratingContainer.style.setProperty("--rating-width", "0%");
-        }
-        const compactButton = activeRatingModalForm.querySelector(
-          "[data-open-rating-modal]",
+      const form = activeRatingModalForm;
+      const modal = getRatingModal();
+      clearRatingModalError(modal);
+      fetch(`${form.action}/delete`, { method: "POST" })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(window._("Failed to clear rating."));
+          }
+          if (window.location.pathname.includes("rated_tracks")) {
+            form.closest("tr")?.remove();
+          } else {
+            resetRatingFormUI(form);
+          }
+          closeRatingModal();
+        })
+        .catch((error) =>
+          showRatingModalError(modal, error.message || window._("Error")),
         );
-        setCompactRatingButtonLabel(compactButton, 0, false);
-        const notesInput = getTrackNotesInputFromForm(activeRatingModalForm);
-        if (notesInput) {
-          notesInput.value = "";
-        }
-      }
-      closeRatingModal();
       return;
     }
 
@@ -2007,8 +1984,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const currentRating = parseFloat(
         form.querySelector("[data-star-rating]")?.dataset.rating || "0",
       );
-      activeModalRating =
-        Math.max(1, Math.min(10, Math.round(currentRating || 0))) || 1;
+      activeModalRating = Math.max(
+        0,
+        Math.min(10, Math.round(currentRating || 0)),
+      );
       const modal = getRatingModal();
       const existingNotes = getTrackNotesInputFromForm(form)?.value || "";
       const modalNotes = modal.querySelector("[data-rating-modal-notes]");
@@ -2016,62 +1995,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         modalNotes.value = existingNotes;
       }
       renderRatingModalGrid(modal, activeModalRating);
+      clearRatingModalError(modal);
       activeRatingModalTrigger = openRatingModalBtn;
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      modal.focus();
+      if (!modal.open) modal.showModal();
+      positionRatingModal(modal, openRatingModalBtn);
       return;
-    }
-
-    const clearRatingBtn = e.target.closest("[data-clear-rating]");
-    if (clearRatingBtn) {
-      e.preventDefault();
-      const ratingForm = clearRatingBtn.closest("form[data-rating-form]");
-      const deleteEndpoint = clearRatingBtn.dataset.deleteEndpoint;
-      if (!ratingForm || !deleteEndpoint) return;
-
-      // Special case for the "My Rated Tracks" page: remove the whole row
-      if (window.location.pathname.includes("rated_tracks")) {
-        fetch(deleteEndpoint, { method: "POST" }).then(() => {
-          ratingForm.closest("tr")?.remove();
-        });
-        return;
-      }
-
-      // Logic for the main tracks page
-      fetch(deleteEndpoint, { method: "POST" }).then(() => {
-        // 1. Reset the star UI
-        const ratingContainer = ratingForm.querySelector("[data-star-rating]");
-        if (ratingContainer) {
-          ratingContainer.dataset.rating = "0";
-          ratingContainer.style.setProperty("--rating-width", "0%");
-        }
-        const compactButton = ratingForm.querySelector(
-          "[data-open-rating-modal]",
-        );
-        setCompactRatingButtonLabel(compactButton, 0, false);
-
-        // 2. Clear radio buttons
-        ratingForm
-          .querySelectorAll('input[type="radio"]')
-          .forEach((r) => (r.checked = false));
-
-        // 3. Clear and reset notes
-        const notesInput = getTrackNotesInputFromForm(ratingForm);
-        const notesButton = ratingForm.querySelector(
-          "button[data-notes-toggle]",
-        );
-        if (notesInput) notesInput.value = "";
-        if (notesButton) {
-          notesButton.classList.remove("border-cyan-text", "text-cyan-text");
-          notesButton.classList.add("border-gray-text", "text-gray-text");
-          setNotesButtonLabel(notesButton, false);
-        }
-
-        // 4. Remove the clear button itself
-        clearRatingBtn.remove();
-      });
-      return; // Stop processing other click handlers
     }
 
     const trackPlayBtn = e.target.closest("button[data-play-button]");
@@ -2165,49 +2093,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const ratingContainer = e.target.closest("div[data-star-rating]");
-    if (ratingContainer) {
-      const rating = updateStarPreview(ratingContainer, e);
-      const form = ratingContainer.closest("form");
-      const radioToSelect = form.querySelector(`input[value="${rating}"]`);
-      if (radioToSelect) {
-        radioToSelect.checked = true;
-        submitRating(form, rating)
-          .then(() => {
-            updateStarPreview(ratingContainer, e);
-          })
-          .catch((error) =>
-            showToast(error.message || window._("Error"), "error"),
-          );
-      }
-      return;
-    }
-    const notesBtn = e.target.closest("button[data-notes-toggle]");
-    if (notesBtn) {
-      e.preventDefault();
-      const trackRow = notesBtn.closest("tr[data-track-id]");
-      if (!trackRow) return;
-
-      const notesContainer = trackRow.querySelector(
-        "div[data-notes-container]",
-      );
-      if (!notesContainer) return;
-
-      // Toggle the 'hidden' class directly. This is the correct way.
-      notesContainer.classList.toggle("hidden");
-
-      // If the container is NO LONGER hidden, focus the textarea.
-      if (!notesContainer.classList.contains("hidden")) {
-        const textarea = notesContainer.querySelector(
-          "textarea[data-notes-input]",
-        );
-        if (textarea) {
-          textarea.focus();
-        }
-      }
-      return;
-    }
-
     const sortLink = e.target.closest("th a[data-sort]");
     if (sortLink) {
       e.preventDefault();
@@ -2274,10 +2159,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? encodeURIComponent(vocadbBtn.dataset.titleJp)
         : "";
       const producer = encodeURIComponent(vocadbBtn.dataset.producer);
+      const trackId = vocadbBtn.dataset.trackId;
+      const trackIdParam = trackId
+        ? `&track_id=${encodeURIComponent(trackId)}`
+        : "";
       vocadbBtn.disabled = true;
       vocadbBtn.textContent = "...";
       fetch(
-        `/api/vocadb_search?title_en=${titleEn}&producer=${producer}&title_jp=${titleJp}`,
+        `/api/vocadb_search?title_en=${titleEn}&producer=${producer}&title_jp=${titleJp}${trackIdParam}`,
       )
         .then((res) =>
           res.ok ? res.json() : Promise.reject(window._("Search failed")),
@@ -2765,87 +2654,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   });
-
-  document.body.addEventListener(
-    "blur",
-    (e) => {
-      const notesInput = e.target.closest("textarea[data-notes-input]");
-      if (notesInput) {
-        const trackRow = notesInput.closest("tr[data-track-id]");
-        if (!trackRow) return;
-
-        const ratingForm = trackRow.querySelector("form[data-rating-form]");
-        const ratingContainer = trackRow.querySelector("div[data-star-rating]");
-        if (!ratingForm || !ratingContainer) return;
-
-        const currentRating = parseFloat(ratingContainer.dataset.rating) || 0;
-
-        // Only save notes if the track has been rated.
-        if (currentRating > 0) {
-          const formData = new FormData();
-          formData.set("rating", currentRating);
-          formData.set("notes", notesInput.value);
-
-          fetch(ratingForm.action, { method: "POST", body: formData }).then(
-            () => {
-              const notesBtn = ratingForm.querySelector(
-                "button[data-notes-toggle]",
-              );
-              if (notesBtn) {
-                const hasNote = notesInput.value.trim().length > 0;
-                notesBtn.textContent = window._("Saved!");
-
-                // Update button style based on whether there's a note
-                notesBtn.classList.toggle("border-cyan-text", hasNote);
-                notesBtn.classList.toggle("text-cyan-text", hasNote);
-                notesBtn.classList.toggle("border-gray-text", !hasNote);
-                notesBtn.classList.toggle("text-gray-text", !hasNote);
-
-                setTimeout(() => {
-                  setNotesButtonLabel(notesBtn, hasNote);
-                }, 2000);
-              }
-            },
-          );
-        }
-      }
-    },
-    true,
-  );
-
-  document.body.addEventListener("mousemove", (e) => {
-    const ratingContainer = e.target.closest("[data-star-rating]");
-    if (ratingContainer) updateStarPreview(ratingContainer, e);
-  });
-
-  document.body.addEventListener("change", (e) => {
-    const radio = e.target.closest("[data-star-rating] input[type='radio']");
-    if (!radio) return;
-    const ratingContainer = radio.closest("[data-star-rating]");
-    const form = ratingContainer?.closest("form[data-rating-form]");
-    if (!form) return;
-    const rating = Number(radio.value);
-    if (!rating) return;
-    submitRating(form, rating).catch((error) =>
-      showToast(error.message || window._("Error"), "error"),
-    );
-  });
-
-  document.body.addEventListener(
-    "mouseleave",
-    (e) => {
-      const ratingContainer = e.target.closest("[data-star-rating]");
-      if (ratingContainer) {
-        const actualRating = parseFloat(ratingContainer.dataset.rating) || 0;
-        const widthPercentage = (actualRating / 10.0) * 100;
-        ratingContainer.style.setProperty(
-          "--rating-width",
-          `${widthPercentage}%`,
-        );
-      }
-    },
-    true,
-  );
 
   document.getElementById("player-embed-btn").addEventListener("click", () => {
     if (!playerState.currentTrackId) return;
