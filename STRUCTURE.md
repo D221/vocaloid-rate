@@ -268,6 +268,7 @@ Scraping and scheduled task endpoints:
 
 - manual scrape trigger
 - Vercel cron scrape
+- Vercel cron VocaDB backfill/refresh
 - Vercel cron bot task
 - scrape status
 
