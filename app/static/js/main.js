@@ -1609,15 +1609,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     return chartJsPromise;
   };
 
-  /** Filter full history down to the given range. */
+  /** Filter full history to the given range, newest first (right-anchored chart). */
   const filterHistoryByRange = (history, rangeKey) => {
     const range = RANK_RANGES.find((r) => r.key === rangeKey);
-    if (!range || range.days === Infinity) return history;
-    const cutoff = Date.now() - range.days * 24 * 60 * 60 * 1000;
-    return history.filter((h) => {
-      const t = new Date(h.date).getTime();
-      return t >= cutoff;
-    });
+    const filtered =
+      !range || range.days === Infinity
+        ? history
+        : history.filter((h) => {
+            const t = new Date(h.date).getTime();
+            const cutoff = Date.now() - range.days * 24 * 60 * 60 * 1000;
+            return t >= cutoff;
+          });
+    return filtered.slice().reverse();
   };
 
   const openRankHistoryModal = (trackId, trackTitle) => {
@@ -1828,6 +1831,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        // indices run newest→oldest (right→left), so delay sweeps right to left
+        animation: {
+          delay: (ctx) => {
+            const total = ctx.chart.data.labels?.length ?? 0;
+            const index = ctx.dataIndex ?? 0;
+            return total > 1 ? Math.round((index / (total - 1)) * 300) : 0;
+          },
+        },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -1864,6 +1875,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             },
           },
           x: {
+            reverse: true,
             ticks: { color: ticksColor, maxRotation: 45 },
             grid: { display: false },
             title: {
