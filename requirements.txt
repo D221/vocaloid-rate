@@ -132,7 +132,7 @@ urllib3==2.7.0
     # via requests
 uvicorn==0.54.0
     # via vocaloid-rate
-websockets==16.1.1
+websockets==17.4
     # via atproto
 zstandard==0.25.0 ; python_full_version < '3.14'
     # via atproto
