@@ -11,5 +11,5 @@ description: Source control workflows, committing changes, and managing pre-comm
   - Scopes: `backend`, `frontend`, `docs`, `git`, `i18n`, `qa`, etc.
 - **Brevity:** Use short, single-line messages. Never use long descriptions unless absolutely required for complex logic.
 - **Atomic Splitting:** NEVER bundle different types of changes (e.g., docs and code) in one commit. Split them into logical, scoped commits.
-- **Syncing:** Always `git pull` before starting new tasks.
+- **Syncing:** Always `git pull --rebase` before starting new tasks.
 - **Staging:** Be surgical with `git add`. Avoid `git add .`.
