@@ -70,11 +70,12 @@ def get_track_for_user(db: Session, track_id: int, user_id: int | None = None):
 
 
 def _previous_rank_subquery(db: Session):
-    """Most recent recorded rank for the row's track (snapshot taken pre-scrape)."""
+    """Rank from the snapshot before the latest one (snapshots are written post-scrape)."""
     return (
         db.query(models.RankHistory.rank)
         .filter(models.RankHistory.track_id == models.Track.id)
-        .order_by(models.RankHistory.recorded_at.desc())
+        .order_by(models.RankHistory.recorded_at.desc(), models.RankHistory.id.desc())
+        .offset(1)
         .limit(1)
         .correlate(models.Track)
         .scalar_subquery()
@@ -519,6 +520,100 @@ def get_track_rank_history(db: Session, track_id: int) -> list[dict]:
         }
         for d in scrape_dates
     ]
+
+
+def _rank_baseline(db: Session, cutoff: datetime) -> dict[int, int]:
+    """Rank of every track in the latest snapshot on or before ``cutoff``."""
+    latest = (
+        db.query(
+            models.RankHistory.track_id.label("track_id"),
+            func.max(models.RankHistory.recorded_at).label("recorded_at"),
+        )
+        .filter(models.RankHistory.recorded_at <= cutoff)
+        .group_by(models.RankHistory.track_id)
+        .subquery()
+    )
+    rows = (
+        db.query(models.RankHistory.track_id, models.RankHistory.rank)
+        .join(
+            latest,
+            and_(
+                models.RankHistory.track_id == latest.c.track_id,
+                models.RankHistory.recorded_at == latest.c.recorded_at,
+            ),
+        )
+        .all()
+    )
+    return {track_id: rank for track_id, rank in rows}
+
+
+def get_chart_movers(db: Session, days: int, limit: int = 20) -> dict[str, list]:
+    """Biggest rises/falls, new entries and drop-outs over the last ``days``."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    baseline = _rank_baseline(db, cutoff)
+
+    current = db.query(models.Track).filter(models.Track.rank.isnot(None)).all()
+    current_ids = {track.id for track in current}
+    dropped_ids = [track_id for track_id in baseline if track_id not in current_ids]
+    dropped_tracks = (
+        db.query(models.Track).filter(models.Track.id.in_(dropped_ids)).all()
+        if dropped_ids
+        else []
+    )
+
+    rises: list[tuple[models.Track, int]] = []
+    falls: list[tuple[models.Track, int]] = []
+    new_entries: list[models.Track] = []
+    for track in current:
+        previous = baseline.get(track.id)
+        if track.rank is None:
+            continue
+        if previous is None:
+            new_entries.append(track)
+        elif previous != track.rank:
+            delta = previous - track.rank
+            (rises if delta > 0 else falls).append((track, delta))
+
+    rises.sort(key=lambda item: (-item[1], item[0].rank))
+    falls.sort(key=lambda item: (item[1], item[0].rank))
+    new_entries.sort(key=lambda track: track.rank)
+    dropped = sorted(
+        ((track, baseline[track.id]) for track in dropped_tracks),
+        key=lambda item: (item[1], item[0].title),
+    )
+    return {
+        "rises": rises[:limit],
+        "falls": falls[:limit],
+        "new": new_entries[:limit],
+        "dropped": dropped[:limit],
+    }
+
+
+def get_new_tracks(
+    db: Session, limit: int = 50, producer_id: int | None = None
+) -> list[tuple[models.Track, datetime]]:
+    """Tracks first seen on the chart, newest first, optionally for one producer."""
+    first_seen = (
+        db.query(
+            models.RankHistory.track_id.label("track_id"),
+            func.min(models.RankHistory.recorded_at).label("first_seen"),
+        )
+        .group_by(models.RankHistory.track_id)
+        .subquery()
+    )
+    query = db.query(models.Track, first_seen.c.first_seen).join(
+        first_seen, first_seen.c.track_id == models.Track.id
+    )
+    if producer_id is not None:
+        query = query.join(
+            models.track_producers, models.track_producers.c.track_id == models.Track.id
+        ).filter(models.track_producers.c.producer_id == producer_id)
+    rows = (
+        query.order_by(first_seen.c.first_seen.desc(), models.Track.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [(track, seen) for track, seen in rows]
 
 
 def create_rating(

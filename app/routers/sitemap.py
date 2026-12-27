@@ -56,6 +56,7 @@ def generate_sitemap(db: Session = Depends(get_db)):
     entries: list[tuple[str, datetime | None]] = [
         (_url(base_url), None),
         (_url(base_url, "recently_added"), None),
+        (_url(base_url, "movers"), None),
         (_url(base_url, "playlists"), None),
         (_url(base_url, "about"), None),
         (_url(base_url, "producers"), None),

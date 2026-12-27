@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from app import crud, models
 
 
@@ -231,3 +233,97 @@ def test_ampersand_collabs_split_but_feat_and_plus_do_not(db_session):
 
     feat = _collab_track(db_session, "feat", "沫尾 feat. KAITO")
     assert {p.name for p in feat.producers} == {"沫尾 feat. KAITO"}
+
+
+def _mover_track(db_session, title, rank, producer="Producer A"):
+    return crud.create_track(
+        db_session,
+        {
+            "title": title,
+            "producer": producer,
+            "voicebank": "Miku",
+            "published_date": datetime(2026, 1, 1),
+            "link": f"https://example.com/movers/{title}",
+            "title_jp": "",
+            "producer_jp": "",
+            "voicebank_jp": "",
+            "image_url": None,
+            "rank": rank,
+        },
+    )
+
+
+def test_get_chart_movers_compares_against_cutoff_snapshot(db_session):
+    from datetime import timedelta, timezone
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    before_cutoff = now - timedelta(days=10)
+    after_cutoff = now - timedelta(days=1)
+
+    rise = _mover_track(db_session, "Rise", 3)
+    rise2 = _mover_track(db_session, "Rise2", 5)
+    fall = _mover_track(db_session, "Fall", 12)
+    same = _mover_track(db_session, "Same", 4)
+    new = _mover_track(db_session, "New", 7)
+    dropped = _mover_track(db_session, "Dropped", None)
+
+    rows = [
+        (rise, 20, before_cutoff),
+        (rise, 15, after_cutoff),  # after cutoff: must not be the baseline
+        (rise2, 10, before_cutoff),
+        (fall, 2, before_cutoff),
+        (same, 4, before_cutoff),
+        (new, 9, after_cutoff),  # only after cutoff -> still a new entry
+        (dropped, 6, before_cutoff),
+    ]
+    db_session.add_all(
+        [
+            models.RankHistory(track_id=track.id, rank=rank, recorded_at=when)
+            for track, rank, when in rows
+        ]
+    )
+    db_session.commit()
+
+    movers = crud.get_chart_movers(db_session, days=7)
+
+    assert [(t.title, delta) for t, delta in movers["rises"]] == [
+        ("Rise", 17),
+        ("Rise2", 5),
+    ]
+    assert [(t.title, delta) for t, delta in movers["falls"]] == [("Fall", -10)]
+    assert [t.title for t in movers["new"]] == ["New"]
+    assert [(t.title, prev) for t, prev in movers["dropped"]] == [("Dropped", 6)]
+
+
+def test_get_new_tracks_orders_by_first_seen_and_filters_producer(db_session):
+    from datetime import timedelta, timezone
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    older = _mover_track(db_session, "Older", 1)
+    newer = _mover_track(db_session, "Newer", 2)
+    other = _mover_track(db_session, "Other", 3, producer="Producer B")
+
+    db_session.add_all(
+        [
+            models.RankHistory(
+                track_id=older.id, rank=2, recorded_at=now - timedelta(days=5)
+            ),
+            models.RankHistory(
+                track_id=older.id, rank=1, recorded_at=now - timedelta(days=2)
+            ),
+            models.RankHistory(
+                track_id=newer.id, rank=2, recorded_at=now - timedelta(days=1)
+            ),
+            models.RankHistory(
+                track_id=other.id, rank=3, recorded_at=now - timedelta(days=3)
+            ),
+        ]
+    )
+    db_session.commit()
+
+    all_new = crud.get_new_tracks(db_session)
+    assert [t.title for t, _ in all_new] == ["Newer", "Other", "Older"]
+
+    producer = db_session.query(models.Producer).filter_by(name="Producer A").one()
+    by_producer = crud.get_new_tracks(db_session, producer_id=producer.id)
+    assert [t.title for t, _ in by_producer] == ["Newer", "Older"]

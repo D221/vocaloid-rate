@@ -437,7 +437,16 @@ def test_rank_change_order_spans_the_whole_result_set(db_session):
         )
         db.add(track)
         db.flush()
-        db.add(models.RankHistory(track_id=track.id, rank=previous))
+        db.add(
+            models.RankHistory(
+                track_id=track.id, rank=previous, recorded_at=datetime(2026, 1, 1)
+            )
+        )
+        db.add(
+            models.RankHistory(
+                track_id=track.id, rank=rank, recorded_at=datetime(2026, 1, 2)
+            )
+        )
     db.commit()
 
     page = crud.get_tracks(
@@ -481,7 +490,16 @@ def test_authenticated_track_list_keeps_rank_change_order(
         )
         db_session.add(track)
         db_session.flush()
-        db_session.add(models.RankHistory(track_id=track.id, rank=previous))
+        db_session.add(
+            models.RankHistory(
+                track_id=track.id, rank=previous, recorded_at=datetime(2026, 1, 1)
+            )
+        )
+        db_session.add(
+            models.RankHistory(
+                track_id=track.id, rank=rank, recorded_at=datetime(2026, 1, 2)
+            )
+        )
     db_session.commit()
 
     client = client_factory(current_user=user)

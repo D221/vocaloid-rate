@@ -19,9 +19,14 @@
         <p class="mb-2">
           {{ _('Download a JSON file containing all your rated tracks, including their rating and any notes.') }}
         </p>
-        <button id="backup-button" class="btn btn-sky p-2">
-          {{ _('Download Backup') }}
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="backup-button" class="btn btn-sky p-2">
+            {{ _('Download Backup') }}
+          </button>
+          <a href="/api/backup/ratings.csv" class="btn btn-cyan p-2">
+            {{ _('Download CSV') }}
+          </a>
+        </div>
       </div>
 
       <div class="m-4 rounded border border-border bg-card-bg p-4 shadow-md">

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - {{ _('Vocaloid Rate') }}{% endblock %}
+
+{% block meta_description %}{{ meta_description }}{% endblock %}
+
+{% block content %}
+  {% include "partials/header.html" %}
+
+  <div class="mx-auto my-8 max-w-4xl p-4">
+    <div class="mb-6 flex flex-wrap items-center gap-2">
+      {% for key, label in periods %}
+        <a
+          href="/movers?period={{ key }}"
+          class="{% if key == period %}
+            btn btn-gray pointer-events-none
+          {% else %}
+            btn btn-cyan
+          {% endif %} p-2"
+          {% if key == period %}aria-current="page"{% endif %}
+        >
+          {{ label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    {% for section in sections %}
+      <section class="mb-8">
+        <h2 class="mb-3 text-2xl font-bold text-header">{{ section.title }}</h2>
+        {% if section.rows %}
+          <div
+            class="overflow-x-auto rounded border border-border bg-card-bg shadow-md"
+          >
+            <table class="w-full border-collapse">
+              <thead class="bg-muted">
+                <tr>
+                  <th
+                    class="border-border px-4 py-3 text-left text-sm font-bold text-foreground"
+                  >
+                    {{ _('Rank') }}
+                  </th>
+                  <th
+                    class="border-border px-4 py-3 text-left text-sm font-bold text-foreground"
+                  >
+                    {{ _('Change') }}
+                  </th>
+                  <th
+                    class="border-border px-4 py-3 text-left text-sm font-bold text-foreground"
+                  >
+                    {{ _('Track') }}
+                  </th>
+                  <th
+                    class="border-border px-4 py-3 text-left text-sm font-bold text-foreground"
+                  >
+                    {{ _('Producer') }}
+                  </th>
+                  <th
+                    class="border-border px-4 py-3 text-left text-sm font-bold text-foreground"
+                  >
+                    {{ _('Voicebank') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="bg-background">
+                {% for row in section.rows %}
+                  <tr class="hover:bg-muted border-t border-border">
+                    <td class="border-border px-4 py-3 text-sm text-foreground">
+                      {% if section.kind == 'out' %}
+                        {{ row.prev_rank }}
+                      {% else %}
+                        {{ row.track.rank }}
+                      {% endif %}
+                    </td>
+                    <td
+                      class="{% if section.kind == 'up' %}
+                        text-green-text
+                      {% elif section.kind == 'down' %}
+                        text-red-text
+                      {% else %}
+                        text-gray-text
+                      {% endif %} border-border px-4 py-3 text-sm font-bold"
+                    >
+                      {% if section.kind == 'up' %}
+                        +{{ row.delta }}
+                      {% elif section.kind == 'down' %}
+                        {{ row.delta }}
+                      {% elif section.kind == 'new' %}
+                        {{ _('NEW') }}
+                      {% else %}
+                        {{ _('OUT') }}
+                      {% endif %}
+                    </td>
+                    <td class="border-border px-4 py-3 text-sm text-foreground">
+                      <a
+                        href="/track/{{ row.track.id }}"
+                        class="font-bold text-cyan-text hover:underline"
+                      >
+                        {{ row.track.title }}
+                      </a>
+                    </td>
+                    <td class="border-border px-4 py-3 text-sm text-foreground">
+                      <a
+                        href="/producer/{{ row.track.producer | urlencode }}"
+                        class="text-cyan-text hover:underline"
+                      >
+                        {{ row.track.producer }}
+                      </a>
+                    </td>
+                    <td class="border-border px-4 py-3 text-sm text-foreground">
+                      <a
+                        href="/voicebank/{{ row.track.voicebank | urlencode }}"
+                        class="text-cyan-text hover:underline"
+                      >
+                        {{ row.track.voicebank }}
+                      </a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-gray-text">{{ _('No changes in this period.') }}</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

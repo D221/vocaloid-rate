@@ -1,6 +1,6 @@
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,19 @@ def is_initial_scrape_in_progress() -> bool:
 def set_initial_scrape_in_progress(in_progress: bool) -> None:
     global initial_scrape_in_progress
     initial_scrape_in_progress = in_progress
+
+
+def _record_rank_snapshot(db: Session) -> None:
+    """Store the current ranks as one point-in-time RankHistory snapshot."""
+    snapshot_time = datetime.now(timezone.utc)
+    ranked_tracks = db.query(models.Track).filter(models.Track.rank.isnot(None)).all()
+    for track in ranked_tracks:
+        db.add(
+            models.RankHistory(
+                track_id=track.id, rank=track.rank, recorded_at=snapshot_time
+            )
+        )
+    db.commit()
 
 
 def write_scrape_status(status_text: str) -> None:
@@ -91,6 +104,8 @@ def initial_scrape_task() -> None:
             logger.info("Processed all tracks. Added %s new tracks.", new_tracks_count)
             crud.create_update_log(db)
             logger.info("Update time logged.")
+            _record_rank_snapshot(db)
+            logger.info("Rank snapshot saved.")
         except Exception:
             final_status = "error"
             logger.exception("An error occurred in the initial scrape task")
@@ -127,15 +142,6 @@ def scrape_and_populate_task() -> None:
             return
 
         logger.info("Smart Scrape: Changes detected! Proceeding with full scrape.")
-        # Take a snapshot of current ranks before updating
-        logger.info("Taking rank snapshot...")
-        current_top_tracks = (
-            db.query(models.Track).filter(models.Track.rank.isnot(None)).all()
-        )
-        for track in current_top_tracks:
-            db.add(models.RankHistory(track_id=track.id, rank=track.rank))
-        db.commit()
-
         write_scrape_status("in_progress:1/6")
 
         final_status = "completed"
@@ -192,6 +198,8 @@ def scrape_and_populate_task() -> None:
 
             crud.create_update_log(db)
             logger.info("Update time logged.")
+            _record_rank_snapshot(db)
+            logger.info("Rank snapshot saved.")
         except Exception:
             final_status = "error"
             logger.exception("An error occurred in the scrape task")

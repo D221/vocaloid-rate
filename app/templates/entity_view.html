@@ -35,6 +35,14 @@
       <p class="text-sm text-gray-text italic">{{ entity.name_jp }}</p>
     {% endif %}
     <p class="text-gray-text">{{ subtitle }}</p>
+    {% if type == 'producer' %}
+      <a
+        href="/feeds/producer/{{ entity.name | urlencode }}.xml"
+        class="mt-1 inline-block text-sm text-cyan-text hover:underline"
+      >
+        {{ _('New tracks RSS feed') }}
+      </a>
+    {% endif %}
     {% if profile %}
       <section
         class="mt-6 flex flex-col gap-4 rounded border border-border bg-card-bg p-4 shadow-md sm:flex-row"

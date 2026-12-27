@@ -282,3 +282,65 @@ def test_incomplete_scrape_reports_error_status(monkeypatch, session_factory):
 
     # The finally block must not report success for a rejected scrape.
     assert statuses[-1] == "error:incomplete_data"
+
+
+def test_scrape_records_post_update_rank_snapshot(monkeypatch, session_factory):
+    db = session_factory()
+    db.add(
+        models.Track(
+            title="Old Title",
+            producer="Producer A",
+            voicebank="Miku",
+            published_date=datetime(2026, 1, 1),
+            link="https://example.com/track1",
+            rank=2,
+        )
+    )
+    db.commit()
+    db.close()
+
+    def fake_scrape(page: int):
+        start = (page - 1) * 50 + 1
+        end = min(page * 50, 300)
+        if start > 300:
+            return []
+        return [
+            {
+                "title": "New Title" if rank == 1 else f"Track {rank}",
+                "producer": "Producer A",
+                "voicebank": "Miku",
+                "published_date": datetime(2026, 1, 1),
+                "link": f"https://example.com/track{rank}",
+                "title_jp": "",
+                "producer_jp": "",
+                "voicebank_jp": "",
+                "image_url": None,
+                "rank": rank,
+            }
+            for rank in range(start, end + 1)
+        ]
+
+    monkeypatch.setattr(scraping_service, "_get_db_session", session_factory)
+    monkeypatch.setattr(scraper_module, "_scrape_single_page", fake_scrape)
+    monkeypatch.setattr(scraping_service, "write_scrape_status", lambda status: None)
+
+    scraping_service.scrape_and_populate_task()
+
+    db = session_factory()
+    try:
+        updated = (
+            db.query(models.Track)
+            .filter(models.Track.link == "https://example.com/track1")
+            .one()
+        )
+        history = (
+            db.query(models.RankHistory)
+            .filter(models.RankHistory.track_id == updated.id)
+            .all()
+        )
+        # Snapshot is the rank after the update, stamped with one shared time.
+        assert [row.rank for row in history] == [1]
+        assert db.query(models.RankHistory).count() == 300
+        assert len({row.recorded_at for row in db.query(models.RankHistory).all()}) == 1
+    finally:
+        db.close()

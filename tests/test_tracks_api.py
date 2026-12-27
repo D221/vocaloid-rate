@@ -292,3 +292,48 @@ def test_track_rank_history_empty_when_no_data(client_factory, sample_tracks):
     response = client.get(f"/api/tracks/{sample_tracks[0].id}/rank-history")
     assert response.status_code == 200
     assert response.json()["history"] == []
+
+
+def test_export_ratings_csv_scoped_to_user(
+    client_factory, db_session, user, sample_tracks
+):
+    import csv
+    import io
+
+    sample_tracks[0].title = '歌, "quoted"'
+    other_user = models.User(
+        email="other@example.com", hashed_password="hashed", username="other"
+    )
+    db_session.add(other_user)
+    db_session.flush()
+    db_session.add_all(
+        [
+            models.Rating(
+                track_id=sample_tracks[0].id,
+                user_id=user.id,
+                rating=9,
+                notes="great, really",
+            ),
+            models.Rating(
+                track_id=sample_tracks[1].id, user_id=other_user.id, rating=4
+            ),
+        ]
+    )
+    db_session.commit()
+    client = client_factory(current_user=user)
+
+    response = client.get("/api/backup/ratings.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.content.startswith(b"\xef\xbb\xbf")
+    rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
+    assert rows[0][:5] == ["title", "title_jp", "producer", "voicebank", "rating"]
+    assert len(rows) == 2
+    assert rows[1][0] == '歌, "quoted"'
+    assert rows[1][2:6] == ["Producer A", "Miku", "9.0", "great, really"]
+    assert rows[1][6] == "https://example.com/1"
+
+    anon = client_factory()
+    assert anon.get("/api/backup/ratings.csv").status_code == 401

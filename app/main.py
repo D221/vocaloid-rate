@@ -30,7 +30,16 @@ from app.constants import (
 )
 from app.database import SessionLocal
 from app.dependencies import get_db, templates
-from app.routers import auth, pages, playlists, scraping, sitemap, tracks, vocadb
+from app.routers import (
+    auth,
+    feeds,
+    pages,
+    playlists,
+    scraping,
+    sitemap,
+    tracks,
+    vocadb,
+)
 from app.services import metrics
 from app.services.scraping import (
     initial_scrape_task,
@@ -300,6 +309,7 @@ app.include_router(playlists.router)
 app.include_router(tracks.router)
 app.include_router(pages.router)
 app.include_router(sitemap.router)
+app.include_router(feeds.router)
 
 
 if __name__ == "__main__":

@@ -341,3 +341,66 @@ def test_playlist_detail_page_accessible_to_others_if_public(
     response = client.get(f"/playlist/{playlist.id}")
 
     assert response.status_code == 200
+
+
+def test_movers_page_shows_rises_new_and_dropped(client_factory, db_session):
+    from datetime import datetime, timedelta, timezone
+
+    from app import crud, models
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def make_track(title, rank):
+        return crud.create_track(
+            db_session,
+            {
+                "title": title,
+                "producer": "Producer A",
+                "voicebank": "Miku",
+                "published_date": now - timedelta(days=30),
+                "link": f"https://example.com/{title}",
+                "title_jp": "",
+                "producer_jp": "",
+                "voicebank_jp": "",
+                "image_url": None,
+                "rank": rank,
+            },
+        )
+
+    rise = make_track("Rise Track", 2)
+    dropped = make_track("Dropped Track", None)
+    make_track("New Track", 5)
+    old_time = now - timedelta(days=40)
+    db_session.add_all(
+        [
+            models.RankHistory(track_id=rise.id, rank=9, recorded_at=old_time),
+            models.RankHistory(track_id=dropped.id, rank=4, recorded_at=old_time),
+        ]
+    )
+    db_session.commit()
+    client = client_factory()
+
+    response = client.get("/movers", params={"period": "month"})
+
+    assert response.status_code == 200
+    assert "Chart Movers" in response.text
+    assert "Rise Track" in response.text
+    assert "+7" in response.text
+    assert "New Track" in response.text
+    assert "Dropped Track" in response.text
+    assert "OUT" in response.text
+    assert f'href="/track/{rise.id}"' in response.text
+
+    invalid = client.get("/movers", params={"period": "bogus"})
+    assert invalid.status_code == 200
+    assert 'href="/movers?period=week"' in invalid.text
+    assert 'aria-current="page"' in invalid.text
+
+
+def test_movers_page_empty_state(client_factory):
+    client = client_factory()
+
+    response = client.get("/movers")
+
+    assert response.status_code == 200
+    assert "No changes in this period." in response.text

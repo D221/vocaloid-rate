@@ -700,6 +700,68 @@ async def read_recently_added(
     return await _render_page("recently_added.html", request, translations, context)
 
 
+_MOVER_PERIODS = {"week": 7, "month": 30, "quarter": 90}
+
+
+@router.get("/movers")
+async def view_movers_page(
+    request: Request,
+    period: str = "week",
+    db: Session = Depends(get_db),
+    current_user: models.User | None = Depends(get_optional_current_user),
+    translations: Translations = Depends(get_translations),
+):
+    _ = translations.gettext
+    if period not in _MOVER_PERIODS:
+        period = "week"
+    movers = crud.get_chart_movers(db, _MOVER_PERIODS[period])
+    sections = [
+        {
+            "title": _("Biggest Rises"),
+            "kind": "up",
+            "rows": [
+                {"track": track, "delta": delta} for track, delta in movers["rises"]
+            ],
+        },
+        {
+            "title": _("Biggest Falls"),
+            "kind": "down",
+            "rows": [
+                {"track": track, "delta": delta} for track, delta in movers["falls"]
+            ],
+        },
+        {
+            "title": _("New Entries"),
+            "kind": "new",
+            "rows": [{"track": track} for track in movers["new"]],
+        },
+        {
+            "title": _("Dropped Out"),
+            "kind": "out",
+            "rows": [
+                {"track": track, "prev_rank": prev} for track, prev in movers["dropped"]
+            ],
+        },
+    ]
+    context = {
+        "request": request,
+        "current_user": current_user,
+        "_": _,
+        "sections": sections,
+        "period": period,
+        "periods": [
+            ("week", _("1 Week")),
+            ("month", _("1 Month")),
+            ("quarter", _("3 Months")),
+        ],
+        "title": _("Chart Movers"),
+        "meta_description": _(
+            "Biggest chart rises, falls, new entries and drop-outs in the Vocaloid chart."
+        ),
+    }
+    return await _render_page("movers.html", request, translations, context)
+
+
 @router.get("/recommendations")
 async def read_recommendations(
     request: Request,

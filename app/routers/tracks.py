@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 from datetime import datetime
 
@@ -258,6 +260,57 @@ def backup_ratings(
             }
         )
     return backup_data
+
+
+@router.get("/api/backup/ratings.csv", tags=["Backup & Restore"])
+def export_ratings_csv(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    rows = (
+        db.query(models.Track, models.Rating)
+        .join(models.Rating)
+        .filter(models.Rating.user_id == current_user.id)
+        .order_by(models.Track.title.asc())
+        .all()
+    )
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "title",
+            "title_jp",
+            "producer",
+            "voicebank",
+            "rating",
+            "notes",
+            "link",
+            "published_date",
+            "rank",
+            "rated_at",
+        ]
+    )
+    for track, rating_obj in rows:
+        writer.writerow(
+            [
+                track.title,
+                track.title_jp or "",
+                track.producer,
+                track.voicebank,
+                rating_obj.rating,
+                rating_obj.notes or "",
+                track.link,
+                track.published_date.isoformat() if track.published_date else "",
+                track.rank if track.rank is not None else "",
+                rating_obj.created_at.isoformat() if rating_obj.created_at else "",
+            ]
+        )
+    filename = f"vocaloid_ratings_{datetime.now().strftime('%Y-%m-%d')}.csv"
+    return Response(
+        content=buffer.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/api/restore/ratings", tags=["Backup & Restore"])
