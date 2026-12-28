@@ -8,7 +8,20 @@ from sqlalchemy.orm import RelationshipProperty
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.models import Playlist, PlaylistTrack, Rating, Track, UpdateLog
+from app.models import (
+    Lyric,
+    Playlist,
+    PlaylistTrack,
+    Producer,
+    RankHistory,
+    Rating,
+    RequestMetric,
+    Track,
+    TrackTag,
+    UpdateLog,
+    User,
+    Voicebank,
+)
 
 
 def generate_model_markdown(model_class):
@@ -68,7 +81,20 @@ def generate_model_markdown(model_class):
 
 
 def generate_all_db_docs(output_path: Path):
-    all_models = [Track, Rating, UpdateLog, PlaylistTrack, Playlist]
+    all_models = [
+        Track,
+        Rating,
+        UpdateLog,
+        RankHistory,
+        PlaylistTrack,
+        Playlist,
+        User,
+        Lyric,
+        TrackTag,
+        Producer,
+        Voicebank,
+        RequestMetric,
+    ]
 
     full_markdown = "# Database Schema Reference\n\n"
     full_markdown += "This document provides an automatically generated reference for the database schema.\n\n"

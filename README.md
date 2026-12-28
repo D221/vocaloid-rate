@@ -9,37 +9,29 @@
 
 ![Vocaloid Rate Screenshot](assets/hero_main_night.png)
 
-Vocaloid Rate is a personal, self-hosted web application for tracking, rating, and exploring Vocaloid music rankings. It scrapes data from [Vocaloard](https://vocaloard.injpok.tokyo/en/), providing a clean and feature-rich interface to manage your personal collection of rated tracks and playlists.
+Vocaloid Rate is a personal, self-hosted web application for tracking, rating, and exploring Vocaloid music rankings. It pulls chart data from [Vocaloard](https://vocaloard.injpok.tokyo/en/) and adds extra song details from [VocaDB](https://vocadb.net/), giving you a clean interface to manage your rated tracks and playlists.
 
-The application is built with a Python/FastAPI backend and a optimized vanilla JavaScript frontend using Tailwind CSS.
+It is built with Python/FastAPI on the backend and vanilla JavaScript with Tailwind CSS on the frontend.
 
 For the current backend/module layout after the FastAPI refactor, see [STRUCTURE.md](https://github.com/d221/vocaloid-rate/blob/main/STRUCTURE.md).
 
 ## Features
 
-- **Dynamic Track Table:** View the latest Top 300 Vocaloid tracks with powerful sorting and filtering.
-- **Personal Ratings & Notes:** Rate songs on a 1-10 star scale and add personal notes, all saved locally.
-- **Interactive Filtering:**
-  - Filter by text search for Title (EN/JP), Producer, and Voicebank.
-  - Filter by your rating status (Rated, Unrated, All).
-  - Filter by chart status (On Chart vs. Expired/Archived).
-- **Custom Playlists:**
-  - Create and manage multiple personal playlists.
-  - Add or remove tracks from any playlist with a single click.
-  - Use a drag-and-drop editor to set a custom order for your playlists.
-  - Import and Export single playlists to share with others.
-- **Dedicated Rated Tracks Page:** A dashboard view of all your rated songs, featuring detailed statistics.
-- **Advanced Statistics:**
-  - View your average and median ratings.
-  - See your Top 10 favorite producers and voicebanks.
-  - Interactive rating distribution chart to filter tracks by a specific score.
-- **Rich Media Integration:**
-  - Integrated music player with both audio-only and embedded video modes.
-  - Player controls for shuffle, repeat, and volume.
-  - Fetch and display song lyrics from the VocaDB API.
-- **UI/UX:**
-  - Light and Dark mode with automatic system preference detection.
-  - Fully responsive design that adapts from desktop to a mobile-friendly card layout.
+- **Track Table:** Browse the latest Top 300 Vocaloid tracks with sorting, filtering, rank changes, and rank history.
+- **Personal Ratings & Notes:** Rate songs from 1 to 10 and add personal notes.
+- **Filtering:** Search by title, producer, or voicebank; filter by rating status, chart status, score, or tag.
+- **Recently Added:** See tracks published in the last 30 days, newest first.
+- **Chart Movers:** Track the biggest rises, falls, new entries, and drop-outs over the last week, month, or three months.
+- **Historical Rankings:** View the chart as it stood on any recorded date.
+- **Explore:** Producer pages with profiles and discographies, voicebank and tag pages, and detailed track pages with related songs, albums, and lyrics.
+- **Recommendations:** Discover unrated tracks based on the producers and voicebanks you already rate.
+- **Playlists:** Create and reorder personal playlists, and import or export single or all playlists.
+- **Rated Tracks Dashboard:** See your average and median ratings, top producers and voicebanks, and rating distribution.
+- **Public Profiles:** Share your ratings, stats, and playlists on a public page.
+- **RSS Feeds:** Follow newly charted tracks overall or by producer.
+- **Backup & Export:** Download your ratings as a JSON backup or a CSV file.
+- **Music Player:** Play audio or embedded videos with shuffle, repeat, volume, and lyrics.
+- **Themes & Layout:** Light, Dark, Night, and Black themes, slim mode, responsive design, and English/Japanese support.
 
 ### Discovery
 
@@ -104,13 +96,14 @@ The application is pre-configured for deployment on Vercel using a PostgreSQL da
 
 - **Database:** PostgreSQL (or any other DB supported by SQLAlchemy).
 - **Environment Variables:**
-  - `DATABASE_URL`: Your database connection string (e.g., `postgres://user:password@host:port/dbname`).
-  - `SECRET_KEY`: A long, random string for JWT authentication.
-  - `CRON_SECRET`: (Optional) A secret key to protect the scraping cron endpoint.
+  - `DATABASE_URL`: Your database connection string.
+  - `SECRET_KEY`: A long, random secret used to secure logins.
+  - `CRON_SECRET`: (Optional) Protects the scheduled jobs.
+  - `PUBLIC_BASE_URL`: (Optional) Public URL used in sitemaps and feeds.
 - **Vercel Setup:**
   - Connect your repository to Vercel.
-  - Configure the environment variables in the Vercel dashboard.
-  - The application will automatically run migrations on startup.
+  - Add the environment variables in the Vercel dashboard.
+  - Database updates run automatically as part of the scheduled scrape job.
 
 ---
 
@@ -181,8 +174,8 @@ This project uses a Python/FastAPI backend and a JavaScript frontend with a full
 
 ### Prerequisites
 
-- **Python 3.8+** and **uv**.
-- **Node.js & npm** or **Bun**.
+- **Python 3.10+** (3.13 recommended) and **uv**.
+- **Bun** (recommended) or Node.js/npm.
 
 ### 1. Clone the Repository
 
@@ -203,7 +196,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 # Install Python packages
-uv sync
+uv sync --all-groups
 ```
 
 Next, install the Node.js development dependencies. This will also set up the pre-commit hooks via Husky.
@@ -247,6 +240,8 @@ You can also run them manually:
 - **Format all files:** `bun run format`
 - **Check for linting errors:** `bun run lint`
 - **Attempt to automatically fix linting errors:** `bun run lint:fix`
+- **Run tests:** `bun run test` (or `uv run pytest`)
+- **Build assets:** `bun run build`
 
 ## Production and Release
 
@@ -277,8 +272,10 @@ This fully automated process will:
 
 This project integrates with several external APIs to provide its features.
 
-- **[Vocaloard](https://vocaloard.injpok.tokyo/en/):** The primary source of song data. The application scrapes the Top 300 rankings directly from this site.
+- **[Vocaloard](https://vocaloard.injpok.tokyo/en/):** The main source of song data. The app reads the Top 300 rankings directly from this site.
 
-- **[VocaDB](https://vocadb.net/):** Used to fetch lyrics for the songs. The application makes API calls to VocaDB to retrieve lyrics based on the song title and artist.
+- **[VocaDB](https://vocadb.net/):** Adds song details such as lyrics, tags, albums, related songs, and artist profiles.
 
-- **[YouTube](https://www.youtube.com/):** Used for the embedded video player. The application embeds the YouTube player to stream the music videos for the songs.
+- **[YouTube](https://www.youtube.com/):** Powers the embedded video player.
+
+- **[Bluesky](https://bsky.app/):** Optional scheduled bot that posts daily chart highlights.
