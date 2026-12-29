@@ -76,15 +76,15 @@ const config: Config = {
           items: [
             {
               label: "Windows",
-              href: "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-windows.zip",
+              href: "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-windows.zip",
             },
             {
               label: "Linux",
-              href: "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-linux.zip",
+              href: "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-linux.zip",
             },
             {
               label: "macOS",
-              href: "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-macos.zip",
+              href: "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-macos.zip",
             },
           ],
         },

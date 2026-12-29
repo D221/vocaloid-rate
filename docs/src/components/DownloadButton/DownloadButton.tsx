@@ -3,11 +3,11 @@ import styles from "./DownloadButton.module.css";
 
 const downloads = {
   Windows:
-    "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-windows.zip",
+    "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-windows.zip",
   Linux:
-    "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-linux.zip",
+    "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-linux.zip",
   macOS:
-    "https://github.com/d221/vocaloid-rate/releases/download/v1.2.0/vocaloid-rate-macos.zip",
+    "https://github.com/d221/vocaloid-rate/releases/latest/download/vocaloid-rate-macos.zip",
 };
 
 type OS = "Windows" | "Linux" | "macOS" | "Unknown";
