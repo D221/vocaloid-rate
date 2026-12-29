@@ -18,7 +18,7 @@ jobs:
           cache-dependency-path: docs/package-lock.json # Use package-lock.json from the docs directory
 
       - name: Install Node.js dependencies
-        run: npm install
+        run: npm ci
         working-directory: ./docs # Run npm install in the docs directory
 
       - name: Set up Python
