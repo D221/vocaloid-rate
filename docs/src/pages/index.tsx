@@ -87,7 +87,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={`${siteConfig.title}`}
-      description="Description will go into a meta tag in <head />"
+      description="Track, rate, and explore Vocaloid music rankings with a personal, self-hosted web app."
     >
       <HomepageHeader />
       <main>
@@ -101,48 +101,73 @@ export default function Home(): ReactNode {
           <h2>About the Project</h2>
           <p>
             Vocaloid Rate is a personal, self-hosted web application for
-            tracking, rating, and exploring Vocaloid music rankings. It scrapes
-            data from [Vocaloard](https://vocaloard.injpok.tokyo/en/), providing
-            a clean and feature-rich interface to manage your personal
-            collection of rated tracks and playlists.
+            tracking, rating, and exploring Vocaloid music rankings. It pulls
+            chart data from{" "}
+            <a href="https://vocaloard.injpok.tokyo/en/">Vocaloard</a> and adds
+            extra song details from <a href="https://vocadb.net/">VocaDB</a>,
+            giving you a clean interface to manage your rated tracks and
+            playlists.
           </p>
           <p>
-            The application is built with a Python/FastAPI backend and a
-            optimized vanilla JavaScript frontend using Tailwind CSS.
+            It is built with Python/FastAPI on the backend and vanilla
+            JavaScript with Tailwind CSS on the frontend.
           </p>
           <h3>Features</h3>
           <ul>
             <li>
-              <strong>Dynamic Track Table:</strong> View the latest Top 300
-              Vocaloid tracks with powerful sorting and filtering.
+              <strong>Track Table:</strong> Browse the latest Top 300 Vocaloid
+              tracks with sorting, filtering, rank changes, and rank history.
             </li>
             <li>
-              <strong>Personal Ratings & Notes:</strong> Rate songs on a 1-10
-              star scale and add personal notes, all saved locally.
+              <strong>Personal Ratings &amp; Notes:</strong> Rate songs from 1
+              to 10 and add personal notes.
             </li>
             <li>
-              <strong>Interactive Filtering:</strong> Filter by text search,
-              rating status, and chart status.
+              <strong>Filtering:</strong> Search by title, producer, or
+              voicebank; filter by rating status, chart status, score, or tag.
             </li>
             <li>
-              <strong>Custom Playlists:</strong> Create, manage, and share
-              multiple personal playlists with a drag-and-drop editor.
+              <strong>Recently Added:</strong> See tracks published in the last
+              30 days, newest first.
             </li>
             <li>
-              <strong>Dedicated Rated Tracks Page:</strong> A dashboard view of
-              all your rated songs, featuring detailed statistics.
+              <strong>Chart Movers &amp; History:</strong> Track the biggest
+              rises, falls, new entries, and drop-outs, or view the chart as it
+              stood on any recorded date.
             </li>
             <li>
-              <strong>Advanced Statistics:</strong> View your average and median
-              ratings, top producers, and voicebanks.
+              <strong>Explore:</strong> Producer, voicebank, and tag pages, plus
+              detailed track pages with related songs, albums, and lyrics.
             </li>
             <li>
-              <strong>Rich Media Integration:</strong> Integrated music player
-              with audio-only and embedded video modes, plus lyrics from VocaDB.
+              <strong>Recommendations:</strong> Discover unrated tracks based on
+              the producers and voicebanks you already rate.
             </li>
             <li>
-              <strong>UI/UX:</strong> Light and Dark mode with a fully
-              responsive design.
+              <strong>Playlists:</strong> Create and reorder personal playlists,
+              and import or export single or all playlists.
+            </li>
+            <li>
+              <strong>Rated Tracks Dashboard:</strong> See your average and
+              median ratings, top producers and voicebanks, and rating
+              distribution.
+            </li>
+            <li>
+              <strong>Public Profiles:</strong> Share your ratings, stats, and
+              playlists on a public page.
+            </li>
+            <li>
+              <strong>RSS &amp; Backup:</strong> Follow newly charted tracks by
+              RSS, and download your ratings as JSON or CSV.
+            </li>
+            <li>
+              <strong>Music Player:</strong> Play audio or embedded videos with
+              shuffle, repeat, volume, and lyrics.
+            </li>
+            <li>
+              <strong>Themes &amp; Layout:</strong> Light, Dark, Night, and
+              Black themes, slim mode, responsive design, and English/Japanese
+              support.
             </li>
           </ul>
         </section>
@@ -159,9 +184,9 @@ export default function Home(): ReactNode {
               to a permanent location on your computer.
             </li>
             <li>
-              <strong>Run the Application:</strong> Double-click the
-              `vocaloid-rate.exe` (Windows) or `vocaloid-rate` (macOS/Linux)
-              file.
+              <strong>Run the Application:</strong> Double-click the{" "}
+              <code>vocaloid-rate.exe</code> (Windows) or{" "}
+              <code>vocaloid-rate</code> (macOS/Linux) file.
             </li>
             <li>
               <strong>Stop the Application:</strong> To stop the server, simply

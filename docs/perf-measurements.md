@@ -8,7 +8,7 @@ from. **No production/Vercel measurement is included** — all figures are local
 | Measurement                                               | Interpreter / OS                          | Notes                                                                           |
 | --------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
 | In-process endpoint bench (`scripts/bench_endpoints.py`)  | CPython 3.15 (uv `.venv`), Windows        | `time.process_time()` (process-wide, incl. threadpool), gzip wire bytes, SQLite |
-| Full test suite                                           | **CPython 3.13.14**, Windows (`.venv313`) | 222 passed                                                                      |
+| Full test suite                                           | **CPython 3.13.14**, Windows (`.venv313`) | 309 passed                                                                      |
 | Import time (`python -X importtime -c "import app.main"`) | **CPython 3.13.14**, Windows, warm        | 1691 ms cumulative                                                              |
 | Playwright request/player audit                           | Chromium (headless), Windows              | against a local uvicorn (SQLite)                                                |
 

@@ -91,19 +91,23 @@ it needs an explicit `Vary` on a header the CDN is documented to key on (e.g.
 
 ## Applying the request_metrics migration (Vercel Postgres)
 
-Migrations are **skipped on Vercel** (`RUN_MIGRATIONS_ON_STARTUP` defaults to
-false), so the `request_metrics` table must be created once, out-of-band:
+Migrations are **skipped on startup on Vercel** (`RUN_MIGRATIONS_ON_STARTUP`
+defaults to false), but both scheduled cron endpoints (`/api/cron/scrape` and
+`/api/cron/vocadb`) run `run_migrations()` before doing their work. The
+`request_metrics` table is therefore created automatically by the next cron
+run; no manual step is normally needed.
+
+To apply pending migrations immediately instead of waiting for cron:
 
 1. Pull the production DB URL locally:
    ```bash
    vercel env pull .env.production
    ```
-2. Point Alembic at it and upgrade (works for both SQLite and Postgres):
+2. Run Alembic against it (works for both SQLite and Postgres):
    ```bash
    DATABASE_URL="$(grep '^DATABASE_URL=' .env.production | cut -d= -f2-)" \
      uv run alembic upgrade head
    ```
-   (or run the same in CI with the `DATABASE_URL` secret).
 3. Verify:
    ```bash
    psql "$DATABASE_URL" -c "\d request_metrics"
